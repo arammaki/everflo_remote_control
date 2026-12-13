@@ -129,6 +129,37 @@ CREATE TABLE IF NOT EXISTS reader_state (
   engine       TEXT                -- ENGINE_VERSION the reader was deployed with
 );
 
+-- Orders for a unit that the cloud hands it at its 15-minute firmware question
+-- (1.21.0). One kind so far: 'forget-wifi', for a network that lets the
+-- uploads through but where the unit's page cannot be reached to sign the
+-- local /api/forget-wifi (WiFi4EU, 2026-11-04). Written only by
+-- tools/forget_wifi.mjs, which needs Cloudflare credentials — the device's
+-- token can at most mark one done. An order that is not picked up before
+-- expires_at is never handed out: a unit that was offline for a day must not
+-- come back and leave its network over a stale order.
+-- The unit stores the id it executed (NVS "cmd") and executes only a higher
+-- one, so an order handed out twice (a lost reply) runs once; it reports the id
+-- back on its next firmware question, from whatever network it is then set up
+-- on, and the Worker sets done_at.
+CREATE TABLE IF NOT EXISTS unit_commands (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  device       TEXT NOT NULL,       -- 'syrgas', 'syrgas-kamera'
+  command      TEXT NOT NULL CHECK (command IN ('forget-wifi')),
+  ordered_at   TEXT NOT NULL,       -- ISO8601
+  expires_at   TEXT NOT NULL,       -- ISO8601; never handed out after this
+  first_fetched_at TEXT,            -- the first time it was handed out: it is
+                                    -- handed out again only within 30 minutes of
+                                    -- that (a lost reply), never later — so a unit
+                                    -- whose NVS was erased with the order open does
+                                    -- not forget its new network too
+  fetched_at   TEXT,                -- the last time the Worker handed it out
+  done_at      TEXT,                -- the unit reported it executed it
+  cancelled_at TEXT
+);
+-- At most one open order per unit. Created in 1.21.0 with first_fetched_at.
+CREATE UNIQUE INDEX IF NOT EXISTS unit_commands_one_open
+  ON unit_commands (device) WHERE done_at IS NULL AND cancelled_at IS NULL;
+
 -- The two indexes on the `device` columns (1.20.0) come LAST: on an existing
 -- database CREATE TABLE IF NOT EXISTS adds no column, so they fail until the
 -- ALTERs below have run — and here that failure stops nothing else.

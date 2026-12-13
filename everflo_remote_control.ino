@@ -90,7 +90,7 @@
    1.10.0 a step up from 1.9.7 rather than a step back. Nothing sorts them
    anyway: the firmware, the Worker and publish_firmware.mjs all compare for
    equality only. */
-#define FW_VERSION "1.20.1"
+#define FW_VERSION "1.21.0"
 
 /* ---------------- UNIT ----------------
    Which unit this build is. Two exist since December 2026: the original
@@ -1610,17 +1610,17 @@ esp_err_t h_restart(httpd_req_t *req){
    let the uploads through but isolated its clients, and the unit kept
    rejoining it. This endpoint does NOT help on such a network, where the page
    cannot be reached to sign the request; that needs the cloud path (see the
-   backlog in CLAUDE.md). It is for a network where the page is reachable.
+   unit order 'forget-wifi', 1.21.0, in checkFirmware()). It is for a network
+   where the page is reachable.
    Signed like a restart. Only for someone ON SITE: after it the unit is on no
    network until a person picks one in the portal (which closes after 2 min
    and reopens after the next round of attempts), so done from afar it takes
    the remote control away until the next visit. The knob still turns by hand,
    as always. */
-esp_err_t h_forgetwifi(httpd_req_t *req){
-  if(!authOK(req)) return authFail(req);
-  sendJson(req, true, stepDegrees);
-  logLine("Forget wifi via web link - restarting into the portal");
-  delay(300);
+/* restoreCmd: for a cloud order, the NVS "cmd" value to put back if the erase
+   fails, so the order is neither reported done nor lost — the unit, back on
+   the same network, runs it again at the next question. -1 = not an order. */
+void forgetWifiAndRestart(int64_t restoreCmd = -1) {
   WiFiManager wm;
   wm.resetSettings();
   /* resetSettings() ignores the result of WiFi.disconnect(true,true), which in
@@ -1629,11 +1629,20 @@ esp_err_t h_forgetwifi(httpd_req_t *req){
      panel says the portal is coming. Check, and erase again with time to. */
   if (wm.getWiFiIsSaved()) {
     WiFi.disconnect(true, true, 2000);
-    logLine(wm.getWiFiIsSaved() ? "Forget wifi: FAILED, the network is still saved"
-                                : "Forget wifi: erased on the second try");
+    bool failed = wm.getWiFiIsSaved();
+    logLine(failed ? "Forget wifi: FAILED, the network is still saved"
+                   : "Forget wifi: erased on the second try");
+    if (failed && restoreCmd >= 0) prefs.putUInt("cmd", (uint32_t)restoreCmd);
   }
   delay(200);
   ESP.restart();
+}
+esp_err_t h_forgetwifi(httpd_req_t *req){
+  if(!authOK(req)) return authFail(req);
+  sendJson(req, true, stepDegrees);
+  logLine("Forget wifi via web link - restarting into the portal");
+  delay(300);
+  forgetWifiAndRestart();
   return ESP_OK;
 }
 /* Step size (degrees/press), RAM only. Same CORS as /bild. */
@@ -2289,29 +2298,78 @@ void checkFirmware() {
   // and two of them alive at once on a device that also owns a camera is how
   // an update fails at the last moment, on the unit, out of reach.
   String ver;
+  String order;           // a unit order from the cloud (1.21.0), "" = none
+  uint32_t orderId = 0;
+  /* The last order this unit executed, from NVS: sent back as cmd= so the
+     cloud marks it done (from whatever network the unit is on by then), and
+     the floor for the next one, so an order handed out twice runs once. */
+  uint32_t lastOrder = prefs.getUInt("cmd", 0);
   {
     WiFiClientSecure client;
     client.setCACert(CLOUD_ROOT_CA);       // verified, unlike the rest — see above
     HTTPClient http;
-    if (!http.begin(client, cloudUrl("/firmware") + "?fw=" FW_ID "&device=" DEVICE_ID)) return;
+    String q = cloudUrl("/firmware") + "?fw=" FW_ID "&device=" DEVICE_ID;
+    if (lastOrder) q += "&cmd=" + String(lastOrder);
+    if (!http.begin(client, q)) return;
     http.setConnectTimeout(5000);
     http.setTimeout(10000);
     http.addHeader("authorization", "Bearer " INGEST_TOKEN);
+    const char *want[] = {"x-everflo-command", "x-everflo-command-id"};
+    http.collectHeaders(want, 2);
     int code = http.GET();
+    if (code == 200 || code == 204) {
+      order = http.header("x-everflo-command");
+      orderId = (uint32_t)strtoul(http.header("x-everflo-command-id").c_str(), NULL, 10);
+    }
     // 204 is the normal answer and means "nothing armed", or "what is armed is
     // what you are already running". Anything else is silence by design: a
     // failed check must cost nothing, it runs every 15 minutes forever.
     String body = (code == 200) ? http.getString() : String();
     http.end();
-    if (code != 200) return;
+    if (code == 200) {
+      int a = body.indexOf("\"version\":\"");
+      int b = a < 0 ? -1 : body.indexOf('"', a + 11);
+      if (b > 0) ver = body.substring(a + 11, b);
+    }
+  }   // the TLS session is gone from here on
 
-    int a = body.indexOf("\"version\":\"");
-    if (a < 0) return;
-    a += 11;
-    int b = body.indexOf('"', a);
-    if (b < 0) return;
-    ver = body.substring(a, b);
+  /* An order wins over an update: it restarts the unit anyway, and the
+     update is still armed on the next question. Only through the pinned-TLS
+     connection above, so only someone with Cloudflare credentials can give one. */
+  if (order.length() && orderId > lastOrder) {
+    if (order != "forget-wifi") {
+      logLine("Cloud order " + String(orderId) + ": '" + order + "' not known - ignored");
+    } else {
+      otaActive = true;                    // no press may start from here on
+      /* move() tests busy||otaActive and sets busy in two steps on the web
+         server's task: a press that passed the test just before otaActive was
+         set raises busy within microseconds. Let it, then look. No waiting
+         for a press to finish — loop() must not block for that. */
+      delay(100);
+      if (busy) {
+        // A press is turning the knob: never cut it off. The cloud hands the
+        // order out again at the next question (within its 30-minute window).
+        otaActive = false;
+        logLine("Cloud order " + String(orderId) + ": forget wifi postponed, the motor is moving");
+        return;
+      }
+      /* Stored FIRST, and read back: if the erase or the restart goes wrong,
+         or the cloud hands the order out again, the unit must not leave its
+         network a second time over the same order. If NVS will not take it,
+         the order is not carried out at all. */
+      prefs.putUInt("cmd", orderId);
+      if (prefs.getUInt("cmd", 0) != orderId) {
+        otaActive = false;
+        logLine("Cloud order " + String(orderId) + ": NOT carried out - could not store its id");
+        return;
+      }
+      logLine("Cloud order " + String(orderId) + ": forget wifi - restarting into the portal");
+      motorRelease();
+      // On a failed erase the stored id goes back to the previous order's.
+      forgetWifiAndRestart(lastOrder);     // does not return
+    }
   }
+
   if (ver.length() == 0 || ver.length() > 16 || ver == FW_ID) return;
   /* A second line of defence behind the cloud, which offers each unit only its
      own builds: a version without this unit's suffix (or, on syrgas, with any

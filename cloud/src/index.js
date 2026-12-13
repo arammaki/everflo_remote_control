@@ -74,6 +74,48 @@ function presetParam(url) {
    'syrgas'. PRESENT but malformed is '?', which matches no firmware row and
    names no unit. */
 const DEFAULT_DEVICE = 'syrgas';
+
+/* Unit orders (1.21.0, schema.sql: unit_commands), riding on /firmware.
+   `cmd=<id>` is the unit saying it executed that order: it is marked done.
+   Then the open, unexpired order for this unit, if any, goes back as two
+   headers — again within ORDER_RETRY_MS of the first time (a lost reply), never
+   after. Firmware before 1.21.0 is neither handed an order nor heard on one.
+   The device token is shared by the units, so whoever holds it can mark an
+   order done (cancel it) — never give one. */
+const ORDER_RETRY_MS = 30 * 60e3;
+async function unitCommand(env, url, device) {
+  // Never at the cost of the firmware answer, which is the remote recovery
+  // path for every unit: an order that cannot be looked up waits.
+  try { return await unitCommandOrThrow(env, url, device); }
+  catch (e) { console.log(`unit order lookup failed: ${e.message}`); return {}; }
+}
+async function unitCommandOrThrow(env, url, device) {
+  // Only firmware that understands orders is handed one (or may report one
+  // done): an older unit asking as the same device must not mark it fetched.
+  const [maj, min] = (url.searchParams.get('fw') || '').split(/[.-]/).map(Number);
+  if (!(maj > 1 || (maj === 1 && min >= 21))) return {};
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+  const windowStart = new Date(nowMs - ORDER_RETRY_MS).toISOString();
+  const done = url.searchParams.get('cmd');
+  if (done && /^[0-9]{1,9}$/.test(done)) {
+    await env.DB.prepare(
+      `UPDATE unit_commands SET done_at = ? WHERE id = ? AND device = ? AND done_at IS NULL`
+    ).bind(now, Number(done), device).run();
+  }
+  const open = await env.DB.prepare(
+    `SELECT id, command FROM unit_commands
+      WHERE device = ? AND done_at IS NULL AND cancelled_at IS NULL AND expires_at > ?
+        AND (first_fetched_at IS NULL OR first_fetched_at > ?)
+      ORDER BY id LIMIT 1`
+  ).bind(device, now, windowStart).first();
+  if (!open) return {};
+  await env.DB.prepare(
+    `UPDATE unit_commands SET fetched_at = ?, first_fetched_at = COALESCE(first_fetched_at, ?) WHERE id = ?`
+  ).bind(now, now, open.id).run();
+  return { 'x-everflo-command': open.command, 'x-everflo-command-id': String(open.id) };
+}
+
 function deviceParam(url) {
   const d = url.searchParams.get('device');
   if (d === null) return null;
@@ -89,7 +131,10 @@ export default {
       // x-everflo-units: this Worker offers each unit only its own builds
       // (1.20.0). publish_firmware.mjs requires it before arming any unit but
       // syrgas — an older Worker would offer that build to syrgas too.
-      return new Response('ok\n', { headers: { 'content-type': 'text/plain', 'x-everflo-units': '1' } });
+      // x-everflo-commands: this Worker hands out unit orders (1.21.0);
+      // tools/forget_wifi.mjs requires it before writing one.
+      return new Response('ok\n', { headers: { 'content-type': 'text/plain', 'x-everflo-units': '1',
+                                                'x-everflo-commands': 'forget-wifi' } });
     }
 
     /* --- Over-the-air update, pull side -------------------------------
@@ -98,21 +143,23 @@ export default {
        publishing it. See the firmware table in schema.sql. */
     if (request.method === 'GET' && url.pathname === '/firmware') {
       if (!authorized(request, env)) return new Response('forbidden', { status: 403 });
+      const device = deviceParam(url) ?? DEFAULT_DEVICE;
+      const headers = await unitCommand(env, url, device);
       // Only the build armed for THIS unit: two units share the cloud since
       // 1.20.0, and a build for one installed on the other would put the wrong
       // machine, buttons or motor on it.
       const row = await env.DB.prepare(
         `SELECT version, md5, size FROM firmware
           WHERE armed_at IS NOT NULL AND COALESCE(device, '${DEFAULT_DEVICE}') = ? LIMIT 1`
-      ).bind(deviceParam(url) ?? DEFAULT_DEVICE).first();
+      ).bind(device).first();
       // 204 also covers "the armed build is the one already running", so a
       // device that has just updated is told nothing rather than told to
       // install what it is already running.
       if (!row || row.version === url.searchParams.get('fw')) {
-        return new Response(null, { status: 204 });
+        return new Response(null, { status: 204, headers });
       }
       return new Response(JSON.stringify(row),
-        { headers: { 'content-type': 'application/json' } });
+        { headers: { ...headers, 'content-type': 'application/json' } });
     }
 
     if (request.method === 'GET' && url.pathname === '/firmware.bin') {

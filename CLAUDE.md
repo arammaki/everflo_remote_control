@@ -2026,6 +2026,38 @@ Both run on the same cloud, so a unit is now an explicit build choice:
   admin and reader (the engine changed), then flash. Ingest before the ALTER
   fails every upload.
 
+### Forgetting the wifi from the cloud (v1.21.0)
+For a network that lets the uploads through but where the unit's page cannot
+be reached to sign `/api/forget-wifi` (WiFi4EU, 2026-11-04, took a USB flash
+with the flash erased). `node tools/forget_wifi.mjs <unit> --yes` writes an
+order into `unit_commands`; the ingest Worker hands it out as two headers
+(`x-everflo-command`, `x-everflo-command-id`) on the unit's next `/firmware`
+question, over the pinned-TLS connection; the unit erases the saved network
+and restarts into its setup hotspot. Without `--yes` the tool only says what
+it would do. `status` and `cancel <unit>` as you would expect.
+
+- **It takes the unit off the network until someone on site sets it up**
+  (the portal stays open 2 min, the unit restarts and reopens it). Order it
+  for a visit, not from afar. The knob turns by hand regardless.
+- **Expires** (default 1 h, `--hours` up to 48): an order is never handed out
+  after that, so a unit that was offline does not come back days later and
+  leave its network over a stale order.
+- **Runs once**: the unit stores the id in NVS (`"cmd"`) BEFORE erasing and
+  executes only a higher id; it sends that id back as `cmd=` on every firmware
+  question, and the Worker marks the order done — from whatever network the
+  unit is on by then. So "handed out, not reported back" in `status` is the
+  normal state while the unit sits in its hotspot.
+- **An order wins over an armed update** in the same answer: the unit restarts
+  anyway, and the update is still armed at the next question.
+- **Who can give one**: only someone with Cloudflare credentials (the tool
+  writes D1). The device token can at most mark an order done.
+- The tool refuses a unit whose last report is older firmware than 1.21.0
+  (it would ignore the headers) and a live Worker without
+  `x-everflo-commands: forget-wifi` on `/health`.
+- **Deploy order**: `unit_commands` from `cloud/schema.sql` first, then
+  ingest, then the firmware. Firmware before the Worker is harmless (it sends
+  `cmd=` only after executing an order).
+
 ### Deployment safety
 The system will run live at a patient's home (not yet deployed).
 **Never automatic.** An update happens only because a human pushed one; the
@@ -2193,9 +2225,6 @@ deleted afterwards.
   copies in the wild have been replaced. The NVS key `"lage"` and the
   `localStorage` keys are NOT part of this: renaming those loses stored state.
 - ~~`/api/glomwifi`~~ done as `/api/forget-wifi` in 1.17.0 (signed; the
-  control panel's "Glöm wifi"). Still open: the same through the cloud — a
-  flag the ingest Worker hands the device at its 15-minute firmware question,
-  set with `publish_firmware.mjs` — for a network that uploads but isolates
-  its clients (WiFi4EU, 2026-11-04), where the page cannot be reached to sign
-  anything.
+  control panel's "Glöm wifi"), and through the cloud in 1.21.0 — see
+  "Forgetting the wifi from the cloud".
 - ArduinoOTA and cloud-pull OTA both done (v1.9.2, v1.9.3) — see above
