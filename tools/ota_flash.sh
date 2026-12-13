@@ -80,6 +80,9 @@ grep -qaF "remote control v$VERSION starting" "$BIN" \
 # 1.10.13 or later, so the image must name one; an image that does not is not
 # the build it claims to be — refused here, before any network probing.
 BUILT_FOR="$(grep -aoE 'Concentrator preset: [a-z0-9_-]+' "$BIN" | head -1 | sed 's/.*: //' || true)"
+# Which unit the image is (1.20.0+). This script builds the sketch's defaults,
+# so it is syrgas unless someone edited EVERFLO_UNIT.
+BUILT_UNIT="$(grep -aoE 'EverFlo unit: [a-z0-9-]+' "$BIN" | head -1 | sed 's/.*: //' || true)"
 [ -n "$BUILT_FOR" ] || die "the built image names no concentrator preset — refusing to send it"
 
 SIZE="$(wc -c < "$BIN" | tr -d ' ')"
@@ -100,7 +103,8 @@ SIZE="$(wc -c < "$BIN" | tr -d ' ')"
 # timeout before the resolver falls back to the address it already had.
 # Measured: -4 resolves in 0.005 s, -6 in 5.01 s. Browsers do not trip over
 # this because Happy Eyeballs proceeds on the A record.
-boot_version() { sed -n 's/.*control v\([0-9.]*\) starting.*/\1/p' | tail -1; }
+# Versions carry a unit suffix since 1.20.0 (1.20.0-kamera), hence the letters.
+boot_version() { sed -n 's/.*control v\([0-9A-Za-z.-]*\) starting.*/\1/p' | tail -1; }
 probe() { curl -4 -s --max-time 5 "http://$ADDR/log" 2>/dev/null || true; }
 
 ADDR="$(curl -4 -s -o /dev/null -w '%{remote_ip}' --max-time 10 "http://$HOST/log" 2>/dev/null || true)"
@@ -125,6 +129,23 @@ before_presets() { awk -v v="$1" 'BEGIN{ if (v !~ /^[0-9]+\.[0-9]+\.[0-9]+$/) ex
   exit !((a[1]<1)||(a[1]==1&&a[2]<10)||(a[1]==1&&a[2]==10&&a[3]<13)) }'; }
 if [ -z "$RUNS_ON" ] && [ -n "$WAS" ] && before_presets "$WAS"; then
   RUNS_ON="everflo (firmware before presets)"
+fi
+# The unit it would land on. /api/status names it since 1.20.0; a unit that
+# answers without naming one is older, and every older build was syrgas.
+STATUS="$(curl -4 -s --max-time 5 "http://$ADDR/api/status" 2>/dev/null || true)"
+RUNS_UNIT="$(printf '%s' "$STATUS" | sed -n 's/.*"device":"\([a-z0-9-]*\)".*/\1/p')"
+# Only a real status reply counts as "older, so syrgas": it carries "lage".
+# A portal page or an error body answering at that address does not.
+if [ -z "$RUNS_UNIT" ] && printf '%s' "$STATUS" | grep -q '"lage":'; then RUNS_UNIT="syrgas"; fi
+echo "  unit      ${BUILT_UNIT:-?} (target: ${RUNS_UNIT:-not answering})"
+[ -n "$BUILT_UNIT" ] || die "the built image names no unit — refusing to send it"
+# One unit's firmware on the other is never what anyone means: it changes the
+# name, the motor and the cloud identity at once. Refused, not warned about.
+# And refused when the target's unit cannot be established: a status request
+# that timed out must not wave through the one mistake this check is for.
+[ -n "$RUNS_UNIT" ] || die "the target did not answer /api/status, so its unit is unknown — refusing"
+if [ "$RUNS_UNIT" != "$BUILT_UNIT" ]; then
+  die "this build is for unit $BUILT_UNIT, the target is $RUNS_UNIT — build that unit with tools/build_unit.sh and flash it over USB"
 fi
 echo "  machine   $BUILT_FOR"
 [ -n "$RUNS_ON" ] && echo "  unit is   $RUNS_ON"

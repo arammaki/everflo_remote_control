@@ -18,7 +18,9 @@ the EverFlo in October, on 2026-11-02 to an **AirSep VisionAire 5** — see
 at a new place, Norrgården: 1.17.0, flashed over USB, recalibrated in 1.18.0;
 Hagtorp 11-06..11-20; Norrgården again from 2026-11-20 in a moved camera pose,
 1.19.0, recentred as the camera slides (1.19.1-1.19.4) — see
-"The EverFlo at Norrgården".)
+"The EverFlo at Norrgården".
+In December 2026 she is on a hospital ward with oxygen from the wall; a
+second unit, syrgas-kamera, watches that — see "Two units".)
 
 This is assistive/medical-adjacent equipment intended for real daily use —
 not yet deployed (as of Aug 2026). Correctness and predictability beat
@@ -1950,6 +1952,71 @@ and could keep every button disabled for a minute). The nonce counter is open
 to anyone, so on the (months-away) wrap to 0 the device draws a new secret
 and starts the count over rather than refuse everything until a reboot. The control panel's "Kolla
 firmware nu" is the signed way to /api/fw-check.
+
+### Two units: syrgas and syrgas-kamera (v1.20.0, 2026-12-13)
+In December 2026 she moved to a hospital ward with oxygen from the wall, while
+the original unit stayed on at Norrgården filming a switched-off EverFlo. A
+second XIAO (with the camera module that survived the dead XIAO; bench-tested
+2026-12-13: OV3660, 1 failed frame in ~2900, ~50 °C) is to watch the ward's
+wall flowmeter — camera only at first, the motor later if the ward allows it.
+Both run on the same cloud, so a unit is now an explicit build choice:
+
+- **`EVERFLO_UNIT`** in the sketch (`UNIT_SYRGAS` / `UNIT_KAMERA`) sets `DEVICE_ID`
+  (hostname, `<id>.local`, OTA name, and `device=` on every upload and
+  firmware request), `FW_SUFFIX`, `CAMERA_ONLY` and the setup hotspot's name.
+  `tools/build_unit.sh syrgas|kamera` builds either one without editing the
+  sketch (EVERFLO_UNIT and CONCENTRATOR as numbers in `compiler.cpp.extra_flags`;
+  `build.extra_flags` carries the board's USB defines and must not be
+  overridden), into `build/<ver>/` or `build/<ver>-kamera/`.
+- **The original is untouched.** Firmware before 1.20.0 sends no device, and
+  the cloud reads that as `syrgas`: `readings.device` NULL, and the firmware
+  endpoints answer it with syrgas's builds. Always read the column as
+  `COALESCE(device, 'syrgas')`.
+- **The version a unit reports is `FW_VERSION` + `FW_SUFFIX`** (`1.20.0`,
+  `1.20.0-kamera`), because the firmware table is keyed by version.
+  `publish_firmware.mjs` reads the unit and the full version out of the image
+  and records the unit (the boot line "EverFlo unit: <id>"; an image from
+  1.20.0 on without it is refused, not defaulted); `arm` clears and arms
+  only that unit's build, checks the machine against what THAT unit last
+  reported, and refuses a unit that has never reported (its first build goes
+  over USB); `disarm` clears every unit. The schema allows one armed build
+  per unit (`firmware_one_armed_per_device`), and disarm-on-report matches
+  the reporting unit. **The danger this closes**: with one global armed
+  build, each unit would have installed the other's. Since 1.20.0 the
+  firmware also refuses a version without its own suffix (or, on syrgas,
+  with any) — but the unit in the field runs 1.19.4 and has no such check,
+  so **never arm a syrgas-kamera build while an ingest Worker older than
+  1.20.0 could be live**, and never roll ingest back below 1.20.0 while one
+  is armed: the old `/firmware` offers any armed row. `arm` asks the live
+  Worker's `/health` for `x-everflo-units` before arming any unit but syrgas
+  (or syrgas while another unit is armed), and refuses without it; `disarm
+  <unit>` clears one unit only.
+- **`tools/ota_flash.sh`** builds the sketch's defaults (syrgas) and refuses
+  a target whose `/api/status` names another unit, or whose unit it cannot
+  establish. `build_unit.sh syrgas` takes the machine from the sketch's
+  `CONCENTRATOR` line; `kamera` is always the wall meter, and a motor build
+  for the wall meter does not compile.
+- **Her page on syrgas-kamera** keeps the pairing field: the signed "Starta
+  om enheten" is the remote recovery there as well.
+- **`CAMERA_ONLY 1`**: `move()` refuses every press (logged), her page hides
+  every button and the pairing field and says "Den här enheten visar bara
+  mätaren – den vrider inte ratten." `/api/status` carries `device` and
+  `motor` (0/1).
+- **Preset `wallmeter`** (`CONC_WALLMETER`): uncalibrated — every field null,
+  no references — so the engine refuses ("inte kalibrerad") and her page shows
+  the whole frame, which is what aiming the camera needs. Its sweep, curve and
+  references come later, as for every machine.
+- **The admin page** marks a frame from any unit other than syrgas with a
+  small badge in the reason column and in the meta line, and its banner
+  says when each unit last uploaded (one unit's frames must not hide the
+  other going quiet; `readings_device` makes that one index step each). There
+  is no unit filter yet: the two units' frames interleave in one table.
+- **The control panel** reads `motor` from `/api/status` and refuses its
+  motor buttons on a unit without one.
+- **Deploy order**: the five statements in the 1.20.0 migration comment of
+  `cloud/schema.sql` (two `ALTER TABLE`, the index swap, the new index) first, then ingest,
+  admin and reader (the engine changed), then flash. Ingest before the ALTER
+  fails every upload.
 
 ### Deployment safety
 The system will run live at a patient's home (not yet deployed).

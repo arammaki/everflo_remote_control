@@ -119,6 +119,16 @@ async function run(env) {
       continue;
     }
 
+    /* A preset with nothing to read (uncalibrated, or unknown to this engine:
+       syrgas-kamera's wall meter until its sweep) is skipped before the R2
+       fetch and the trying-write, so such frames cost a run next to nothing. */
+    const pre = presetOf(row);
+    if (!Object.prototype.hasOwnProperty.call(E.PRESETS, pre) || !E.isCalibrated(pre)) {
+      console.log(`reader: frame ${row.id} skipped: preset ${pre} has nothing to read`);
+      advance(row.id); n.skipped++;
+      continue;
+    }
+
     // Written down before the work, so a run cut off here is counted.
     st.trying_id = row.id; st.tries = tries + 1;
     await save();

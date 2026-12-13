@@ -59,6 +59,11 @@ import { ENGINE, ENGINE_VERSION } from './engine.js';
 import { presetOf } from '../../../tools/preset_of.mjs';
 import { verdict, quality, storableFlow, cleanQuality } from '../../../tools/verdict.mjs';
 
+/* The units the banner reports on (DEVICE_ID in the sketch). A list, not a
+   query: DISTINCT over every reading on each page load is what D1 bills for.
+   A new unit goes in here. */
+const UNITS = ['syrgas', 'syrgas-kamera'];
+
 const PAGE_SIZE = 200;
 const STATES = new Set(['ok', 'max', 'below', 'uncertain', 'no-reading']);
 
@@ -151,17 +156,21 @@ function readerHtml(rd, now) {
   return `<p class="liten">${escapeHtml(parts.join(' '))}</p>`;
 }
 
-function renderPage(rows, now, latest, nav, reader) {
-  const age = latest ? now - Date.parse(latest.received_at) : null;
-  // Uploads are every 15 min; nothing for 40 means something is wrong.
-  const stale = age === null || age > 40 * 60 * 1000;
-
-  const banner = !latest
-    ? '<p class="warn">Ingen bild har kommit in än.</p>'
-    : stale
-      ? `<p class="warn">Senaste bilden är ${escapeHtml(humanGap(age))}.
-         Enheten eller nätet kan vara nere.</p>`
-      : `<p class="ok">Senaste bilden ${escapeHtml(humanGap(age))}.</p>`;
+function renderPage(rows, now, latestBy, nav, reader) {
+  // One line per unit. Uploads are every 15 min; nothing for 40 means
+  // something is wrong. The unit is named only when there is more than one.
+  const named = latestBy.length > 1;
+  const banner = latestBy.map(({ unit, latest }) => {
+    const who = named ? `${escapeHtml(unit)}: ` : '';
+    const age = latest ? now - Date.parse(latest.received_at) : null;
+    const stale = age === null || age > 40 * 60 * 1000;
+    return !latest
+      ? `<p class="warn">${who}Ingen bild har kommit in än.</p>`
+      : stale
+        ? `<p class="warn">${who}Senaste bilden är ${escapeHtml(humanGap(age))}.
+           Enheten eller nätet kan vara nere.</p>`
+        : `<p class="ok">${who}Senaste bilden ${escapeHtml(humanGap(age))}.</p>`;
+  }).join('');
 
   const list = rows.map((r, i) => {
     // Signed, so the direction of the turn reads at a glance.
@@ -181,10 +190,12 @@ function renderPage(rows, now, latest, nav, reader) {
       data-vrid="${r.press_degrees == null ? '' : r.press_degrees}"
       data-lage="${r.position ?? ''}" data-rssi="${r.rssi ?? ''}"
       data-fw="${escapeHtml(r.fw ?? '')}"
-      data-preset="${escapeHtml(presetOf(r))}">
+      data-preset="${escapeHtml(presetOf(r))}"
+      data-device="${escapeHtml(r.device ?? 'syrgas')}">
       <td class="num id">${r.id}</td>
       <td class="t">${escapeHtml(r.received_at.replace('T', ' ').slice(0, 19))}</td>
-      <td>${escapeHtml(r.reason)}</td>
+      <td>${escapeHtml(r.reason)}${r.device && r.device !== 'syrgas'
+        ? ` <span class="dev" title="Enhet ${escapeHtml(r.device)}">${escapeHtml(r.device.replace(/^syrgas-/, ''))}</span>` : ''}</td>
       <td class="num">${turn}</td>
       <td class="num">${r.rssi ?? '—'}</td>
       <td class="avl da ${r.state_da ? (good(r.state_da) ? 'good' : 'bad') : ''}"${r.state_da === 'below' ? ' data-below="1"' : ''}
@@ -239,6 +250,7 @@ function renderPage(rows, now, latest, nav, reader) {
  tbody tr.sel{background:#dfe9e2;box-shadow:inset 3px 0 0 var(--ok)}
  td.num,td.avl{text-align:right;font-variant-numeric:tabular-nums}
  td.t{white-space:nowrap}
+ .dev{font-size:.75em;padding:1px 5px;border-radius:4px;background:#2b4a6b;color:#dbe9f7;white-space:nowrap}
  /* The id is a handle for talking about a row, not data — keep it quiet. */
  td.id{color:var(--muted);width:1%;white-space:nowrap}
  td.avl{color:var(--muted)}
@@ -561,6 +573,7 @@ async function select(i,{scroll}={}){
   // Which frame this is, said where the eye is: on top of the reading.
   document.getElementById('cap').textContent='Bild '+tr.dataset.id+' · '+(tr.dataset.lokal||'').replace('T',' ');
   document.getElementById('meta').textContent=
+    (tr.dataset.device && tr.dataset.device!=='syrgas' ? tr.dataset.device+' · ' : '')+
     tr.dataset.orsak+
     (tr.dataset.vrid?' · vridning '+(tr.dataset.vrid>0?'+':'')+tr.dataset.vrid+'°':'')+
     (tr.dataset.rssi?' · '+tr.dataset.rssi+' dBm':'')+
@@ -1006,12 +1019,21 @@ export default {
         }
       }
     }
-    const latest = await db.first(env.DB.prepare(
-      'SELECT received_at FROM readings ORDER BY received_at DESC LIMIT 1'));
+    /* The newest frame PER UNIT (two since 1.20.0): one unit's uploads must not
+       hide the other going silent. One index step each (readings_device).
+       A unit that has never reported is left out of the banner, except
+       syrgas, whose silence is always news. */
+    const latestBy = [];
+    for (const unit of UNITS) {
+      const row = await db.first(env.DB.prepare(
+        `SELECT received_at FROM readings WHERE COALESCE(device, 'syrgas') = ?
+          ORDER BY received_at DESC LIMIT 1`).bind(unit));
+      if (row || unit === 'syrgas') latestBy.push({ unit, latest: row ?? null });
+    }
 
     const { results } = await db.all(env.DB.prepare(
       `SELECT r.id, r.received_at, r.reason, r.image_key,
-              r.position, r.press_degrees, r.rssi, r.fw, r.preset,
+              r.position, r.press_degrees, r.rssi, r.fw, r.preset, r.device,
               n.flow AS flow_nu, n.state AS state_nu,
               f.flow AS flow_da, f.state AS state_da, f.engine AS engine_da
          FROM readings r
@@ -1047,7 +1069,7 @@ export default {
     }
 
     db.log(`page ${page} limit ${limit}${goTo ? ' id ' + goTo : ''}`);
-    return new Response(renderPage(results, Date.now(), latest, { page, limit, total, pages, goTo }, reader), {
+    return new Response(renderPage(results, Date.now(), latestBy, { page, limit, total, pages, goTo }, reader), {
       headers: { 'content-type': 'text/html; charset=utf-8' },
     });
   },

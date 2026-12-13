@@ -42,7 +42,13 @@ CREATE TABLE IF NOT EXISTS readings (
   -- page reads each frame with this preset. NULL means the frame predates
   -- presets, and every such frame is an EverFlo frame — that is history, not
   -- a default, which is why NULL is left in place rather than backfilled.
-  preset       TEXT
+  preset       TEXT,
+  -- Which unit sent the frame (DEVICE_ID in the sketch), since 1.20.0: the
+  -- original 'syrgas' and 'syrgas-kamera', a second XIAO that only watches.
+  -- NULL is 'syrgas' — every build before 1.20.0 was that unit, and the unit
+  -- running one of them today still sends nothing. Read it as
+  -- COALESCE(device, 'syrgas'); not backfilled, like preset.
+  device       TEXT
 );
 
 CREATE INDEX IF NOT EXISTS readings_received_at ON readings (received_at);
@@ -97,11 +103,12 @@ CREATE TABLE IF NOT EXISTS firmware (
   size        INTEGER NOT NULL,
   uploaded_at TEXT NOT NULL,
   armed_at    TEXT,               -- NULL = inert. Exactly one row may be armed.
-  preset      TEXT                -- the concentrator the image was built for, read
+  preset      TEXT,               -- the concentrator the image was built for, read
                                   -- from the image by publish_firmware.mjs (1.10.13+)
+  device      TEXT                -- the unit it was built for (1.20.0+), read from the
+                                  -- image the same way; NULL = 'syrgas'
 );
-CREATE UNIQUE INDEX IF NOT EXISTS firmware_one_armed
-  ON firmware ((1)) WHERE armed_at IS NOT NULL;
+-- Its index, one armed build PER UNIT, is at the end of this file.
 
 -- The reader Worker's place in the queue (cloud/reader, 2026-10-22). One row.
 -- It reads every frame with id > last_id, in id order, a few per hourly run.
@@ -122,6 +129,36 @@ CREATE TABLE IF NOT EXISTS reader_state (
   engine       TEXT                -- ENGINE_VERSION the reader was deployed with
 );
 
+-- The two indexes on the `device` columns (1.20.0) come LAST: on an existing
+-- database CREATE TABLE IF NOT EXISTS adds no column, so they fail until the
+-- ALTERs below have run — and here that failure stops nothing else.
+--
+-- At most one armed build PER UNIT. A unit asks for the armed build of its own
+-- device only, so a build for one can never be offered to the other. (Until
+-- 1.20.0 it was one armed build in all: firmware_one_armed ON ((1)).)
+CREATE UNIQUE INDEX IF NOT EXISTS firmware_one_armed_per_device
+  ON firmware (COALESCE(device, 'syrgas')) WHERE armed_at IS NOT NULL;
+-- "The newest frame from unit X" in one index step (the admin page's banner,
+-- publish_firmware.mjs arm). The expression must be written exactly so in a
+-- query for SQLite to use it.
+CREATE INDEX IF NOT EXISTS readings_device
+  ON readings (COALESCE(device, 'syrgas'), received_at);
+
+-- Added 2026-12-13 (1.20.0, two units) for existing databases. Run all five
+-- BEFORE deploying the ingest Worker that writes readings.device:
+--   ALTER TABLE readings ADD COLUMN device TEXT;
+--   ALTER TABLE firmware ADD COLUMN device TEXT;
+--   DROP INDEX IF EXISTS firmware_one_armed;
+--   CREATE UNIQUE INDEX IF NOT EXISTS firmware_one_armed_per_device
+--     ON firmware (COALESCE(device, 'syrgas')) WHERE armed_at IS NOT NULL;
+--   CREATE INDEX IF NOT EXISTS readings_device
+--     ON readings (COALESCE(device, 'syrgas'), received_at);
+-- An ingest Worker older than 1.20.0 offers ANY armed row, and the unit in the
+-- field, on 1.19.4, has no suffix check of its own — so a syrgas-kamera build
+-- armed while such a Worker is live (not yet deployed, or rolled back) would
+-- land on it. publish_firmware.mjs arm therefore asks the live Worker's /health
+-- for x-everflo-units before arming any unit but syrgas, and refuses without.
+--
 -- Added 2026-09-26 for existing databases. Run it BEFORE deploying the
 -- ingest Worker that writes the column: the INSERT names it, so a Worker
 -- deployed first fails every upload until the column exists.

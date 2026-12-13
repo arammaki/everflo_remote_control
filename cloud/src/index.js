@@ -68,13 +68,28 @@ function presetParam(url) {
   return /^[a-z0-9_-]{1,32}$/.test(p) ? p : '?';
 }
 
+/* The unit (DEVICE_ID in the sketch), since 1.20.0. ABSENT is 'syrgas': every
+   build before 1.20.0 was that unit, and the one in the field still sends
+   nothing — readings store NULL for it, the firmware endpoints treat it as
+   'syrgas'. PRESENT but malformed is '?', which matches no firmware row and
+   names no unit. */
+const DEFAULT_DEVICE = 'syrgas';
+function deviceParam(url) {
+  const d = url.searchParams.get('device');
+  if (d === null) return null;
+  return /^[a-z0-9-]{1,32}$/.test(d) ? d : '?';
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
     // Unauthenticated liveness probe. Says nothing about the device.
     if (request.method === 'GET' && url.pathname === '/health') {
-      return new Response('ok\n', { headers: { 'content-type': 'text/plain' } });
+      // x-everflo-units: this Worker offers each unit only its own builds
+      // (1.20.0). publish_firmware.mjs requires it before arming any unit but
+      // syrgas — an older Worker would offer that build to syrgas too.
+      return new Response('ok\n', { headers: { 'content-type': 'text/plain', 'x-everflo-units': '1' } });
     }
 
     /* --- Over-the-air update, pull side -------------------------------
@@ -83,9 +98,13 @@ export default {
        publishing it. See the firmware table in schema.sql. */
     if (request.method === 'GET' && url.pathname === '/firmware') {
       if (!authorized(request, env)) return new Response('forbidden', { status: 403 });
+      // Only the build armed for THIS unit: two units share the cloud since
+      // 1.20.0, and a build for one installed on the other would put the wrong
+      // machine, buttons or motor on it.
       const row = await env.DB.prepare(
-        'SELECT version, md5, size FROM firmware WHERE armed_at IS NOT NULL LIMIT 1'
-      ).first();
+        `SELECT version, md5, size FROM firmware
+          WHERE armed_at IS NOT NULL AND COALESCE(device, '${DEFAULT_DEVICE}') = ? LIMIT 1`
+      ).bind(deviceParam(url) ?? DEFAULT_DEVICE).first();
       // 204 also covers "the armed build is the one already running", so a
       // device that has just updated is told nothing rather than told to
       // install what it is already running.
@@ -102,8 +121,9 @@ export default {
       // between the two requests must stop the download, not serve a build
       // nobody is standing behind any more.
       const row = await env.DB.prepare(
-        'SELECT r2_key, md5, size FROM firmware WHERE armed_at IS NOT NULL AND version = ?'
-      ).bind(url.searchParams.get('v') || '').first();
+        `SELECT r2_key, md5, size FROM firmware
+          WHERE armed_at IS NOT NULL AND version = ? AND COALESCE(device, '${DEFAULT_DEVICE}') = ?`
+      ).bind(url.searchParams.get('v') || '', deviceParam(url) ?? DEFAULT_DEVICE).first();
       if (!row) return new Response('not armed', { status: 404 });
       const object = await env.IMAGES.get(row.r2_key);
       if (!object) return new Response('firmware object missing', { status: 404 });
@@ -157,8 +177,8 @@ export default {
     await env.DB.prepare(
       `INSERT INTO readings
          (received_at, reason, image_key, flow, state,
-          position, step_degrees, press_degrees, uptime_s, rssi, fw, engine, preset)
-       VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`
+          position, step_degrees, press_degrees, uptime_s, rssi, fw, engine, preset, device)
+       VALUES (?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
       now.toISOString(),
       reason,
@@ -175,7 +195,8 @@ export default {
       // match nothing forever instead of failing loudly.
       /^[0-9a-f]{1,16}$/.test(url.searchParams.get('motor') || '')
         ? url.searchParams.get('motor') : null,
-      presetParam(url)
+      presetParam(url),
+      deviceParam(url)
     ).run();
 
     /* An update that has landed is no longer pending. Disarming on the
@@ -186,8 +207,9 @@ export default {
     const fw = (url.searchParams.get('fw') || '').slice(0, 32);
     if (fw) {
       await env.DB.prepare(
-        'UPDATE firmware SET armed_at = NULL WHERE armed_at IS NOT NULL AND version = ?'
-      ).bind(fw).run();
+        `UPDATE firmware SET armed_at = NULL
+          WHERE armed_at IS NOT NULL AND version = ? AND COALESCE(device, '${DEFAULT_DEVICE}') = ?`
+      ).bind(fw, deviceParam(url) ?? DEFAULT_DEVICE).run();
     }
 
     return new Response(null, { status: 204 });

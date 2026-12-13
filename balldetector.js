@@ -511,6 +511,23 @@ const PRESETS={
     refs:()=>[[REF_PNG_VISIONAIRE5_HALL,'hall'], [REF_PNG_VISIONAIRE5_NATT,'natt'],
               [REF_PNG_VISIONAIRE5_RUM,'rum']],
   },
+  /* A hospital ward's wall-mounted oxygen flowmeter (December 2026): a ball in
+     a tube like the concentrators', fed from the wall instead of a machine.
+     Watched by the second unit, syrgas-kamera, which has no motor (EVERFLO_UNIT in
+     the sketch). Uncalibrated: every field null and no references, so the
+     engine refuses with "inte kalibrerad" and her page shows the whole frame —
+     what aiming the camera needs. Its sweep, curve and references come later,
+     the way every machine's did ("Calibrating a new concentrator"). */
+  wallmeter:{
+    name:'Väggflödesmätare',
+    XL:null, XR:null, AX1:null, AX2:null, YTOP:null, YBOT:null, RY1:null, RY2:null,
+    BASE_TILT:null, CAL:null, Y_CAL_MIN:null, Y_CAL_MAX:null, Y_MAX_STATE:null,
+    LOW_FLOW:null, LOW_LABEL:null, LOW_REASON:null, MAX_REASON:null,
+    MAX_LABEL:null, MAX_UNIT:null,
+    VIEW_X:null, VIEW_W:null, VIEW_Y:null, VIEW_H:null,
+    REGX:null, KNOB:null, BACKLASH:null,
+    refs:()=>[],
+  },
 };
 
 /* AirSep VisionAire 5, the second calibration (1.16.0), 2026-11-02

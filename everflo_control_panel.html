@@ -719,6 +719,23 @@ const PRESETS={
     refs:()=>[[REF_PNG_VISIONAIRE5_HALL,'hall'], [REF_PNG_VISIONAIRE5_NATT,'natt'],
               [REF_PNG_VISIONAIRE5_RUM,'rum']],
   },
+  /* A hospital ward's wall-mounted oxygen flowmeter (December 2026): a ball in
+     a tube like the concentrators', fed from the wall instead of a machine.
+     Watched by the second unit, syrgas-kamera, which has no motor (EVERFLO_UNIT in
+     the sketch). Uncalibrated: every field null and no references, so the
+     engine refuses with "inte kalibrerad" and her page shows the whole frame —
+     what aiming the camera needs. Its sweep, curve and references come later,
+     the way every machine's did ("Calibrating a new concentrator"). */
+  wallmeter:{
+    name:'Väggflödesmätare',
+    XL:null, XR:null, AX1:null, AX2:null, YTOP:null, YBOT:null, RY1:null, RY2:null,
+    BASE_TILT:null, CAL:null, Y_CAL_MIN:null, Y_CAL_MAX:null, Y_MAX_STATE:null,
+    LOW_FLOW:null, LOW_LABEL:null, LOW_REASON:null, MAX_REASON:null,
+    MAX_LABEL:null, MAX_UNIT:null,
+    VIEW_X:null, VIEW_W:null, VIEW_Y:null, VIEW_H:null,
+    REGX:null, KNOB:null, BACKLASH:null,
+    refs:()=>[],
+  },
 };
 
 /* AirSep VisionAire 5, the second calibration (1.16.0), 2026-11-02
@@ -1421,6 +1438,7 @@ let host='', lastFlow=null, timer=null, lastCleanFrame=null, fetchingSince=0, pu
 let lastRead=null;   // newest analysed frame, for knobCal()
 let motorBusy=false; // a manual press in flight: the knob calibration must not start under it
 let bandsFor=null;   // the machine the band fields currently hold values for
+let noMotor=false;   // /api/status says motor:0 (a camera-only unit, 1.20.0+)
 let presetFor=null, presetAsking=false, presetUnknown=null, presetError=null,
     stepsEdited=new Set(), stepsFor=null;   // ids of the step fields typed in by hand
 try{
@@ -1588,7 +1606,7 @@ function start(){
   document.getElementById('pairing').textContent='';
   if(timer) clearInterval(timer);
   fetchingSince=0;
-  presetFor=null; presetUnknown=null; presetError=null;   // a different host may be a different machine
+  presetFor=null; presetUnknown=null; presetError=null; noMotor=false;   // a different host may be a different machine
   bandsFor=null;   // and must not save its band values under the last one's key
   timer=setInterval(fetchFrame, 1000);
   fetchFrame();
@@ -1651,6 +1669,7 @@ async function choosePreset(){
   try{
     const id=typeof j.preset==='string' ? j.preset : 'everflo';
     if(askedFor!==host) return;
+    noMotor = j.motor===0;
     applySteps(askedFor+'|'+id, stepSizes(j));
     if(!Object.prototype.hasOwnProperty.call(PRESETS,id)){ presetUnknown=id; bandsFor=null; return; }
     usePreset(id);
@@ -1777,7 +1796,7 @@ function clearReading(statusText){
 function lostContact(){
   // The device may come back as a different build — a reflash onto another
   // machine is exactly when contact drops — so the machine is asked again.
-  presetFor=null; presetUnknown=null; presetError=null;
+  presetFor=null; presetUnknown=null; presetError=null; noMotor=false;
   document.getElementById('preset').textContent='';
   clearReading('Ingen kontakt med '+host+' – siffran ovan är inte aktuell.');
   document.getElementById('flow').textContent='Ingen kontakt';
@@ -1888,6 +1907,7 @@ const stepFor=n=>{
 };
 async function motor(op,n){
   if(!host){ document.getElementById('status').textContent='Tryck Starta först'; return; }
+  if(noMotor){ document.getElementById('status').textContent='Den här enheten har ingen motor – den visar bara mätaren.'; return; }
   const deg=stepFor(n);
   if(deg===null){ document.getElementById('status').textContent='Ogiltig stegstorlek.'; return; }
   const bs=document.querySelectorAll('.mplus,.mminus');
@@ -2196,6 +2216,7 @@ function kcLock(on){
 }
 async function knobCal(resume){
   if(!host || presetFor!==host){ kcSay('Starta och vänta tills maskinen är känd först.'); return; }
+  if(noMotor){ kcSay('Den här enheten har ingen motor – det finns ingen ratt att kalibrera.'); return; }
   if(!isCalibrated(PRESET)){ kcSay('Maskinen har ingen avläsningskalibrering än — ratten kan inte mätas utan den.'); return; }
   if(motorBusy){ kcSay('Ett tryck pågår — vänta en sekund och starta igen.'); return; }
   const top=kcTop(), maxFlow=kcMaxFlow();
