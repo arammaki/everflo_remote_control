@@ -173,9 +173,7 @@ Single sketch `everflo_remote_control.ino`. Key pieces:
 - **WiFiManager**: portal SSID "Syrgas-setup", 15 s × 3 connect attempts,
   120 s portal timeout, restart on failure. `wifiWatchdog()` in `loop()`
   heals runtime drops (3 × 15 s reconnects → `ESP.restart()`).
-- **mDNS**: `syrgas.local` (`syrgas-kamera.local` for the second unit).
-  IPv6 is enabled before connecting (1.20.2): without it a Mac waited ~5 s on
-  every `.local` lookup for the AAAA answer the unit never sent.
+- **mDNS**: `syrgas.local`.
 - **Device page** (v1.15.2): the reading sits in a box of fixed height,
   centred, so the buttons do not move when it turns into a two-line state —
   "4,75 (max)" over "L/min — högsta läget" jumped them a line under her
