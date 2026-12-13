@@ -1998,6 +1998,14 @@ Both run on the same cloud, so a unit is now an explicit build choice:
   for the wall meter does not compile.
 - **Her page on syrgas-kamera** keeps the pairing field: the signed "Starta
   om enheten" is the remote recovery there as well.
+- **Health checks**: each unit pings its own (`HEALTHCHECK_URL` for syrgas,
+  `HEALTHCHECK_URL_KAMERA` for syrgas-kamera, off when absent — the 5-minute
+  slot then grabs no frame either). 1.20.0 sent both to syrgas's, which would
+  have kept it green while that unit was quiet; the two being equal no longer
+  compiles. To monitor syrgas-kamera: create a separate check on
+  healthchecks.io (period 5 min, grace 15 min), put its URL in `secrets.h` as
+  `HEALTHCHECK_URL_KAMERA`, rebuild and flash — `build_unit.sh kamera` warns
+  while it is missing.
 - **`CAMERA_ONLY 1`**: `move()` refuses every press (logged), her page hides
   every button and the pairing field and says "Den här enheten visar bara
   mätaren – den vrider inte ratten." `/api/status` carries `device` and

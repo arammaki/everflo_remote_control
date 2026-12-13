@@ -47,6 +47,9 @@
 #ifndef HEALTHCHECK_URL
   #define HEALTHCHECK_URL ""      // empty = health ping disabled
 #endif
+#ifndef HEALTHCHECK_URL_KAMERA
+  #define HEALTHCHECK_URL_KAMERA ""   // syrgas-kamera's own check; empty = off
+#endif
 #ifndef INGEST_URL
   #define INGEST_URL ""           // empty = cloud upload disabled
 #endif
@@ -87,7 +90,7 @@
    1.10.0 a step up from 1.9.7 rather than a step back. Nothing sorts them
    anyway: the firmware, the Worker and publish_firmware.mjs all compare for
    equality only. */
-#define FW_VERSION "1.20.0"
+#define FW_VERSION "1.20.1"
 
 /* ---------------- UNIT ----------------
    Which unit this build is. Two exist since December 2026: the original
@@ -106,7 +109,9 @@
      the image and arms it only for the unit it was built for.
    - CAMERA_ONLY: 1 = move() refuses everything and her page shows no buttons.
      Not "no driver attached": nothing on the bench unit can turn anything.
-   - PORTAL_SSID: the setup hotspot, so the two are told apart on a phone. */
+   - PORTAL_SSID: the setup hotspot, so the two are told apart on a phone.
+   - UNIT_HEALTHCHECK_URL: the unit's own health check (HEALTHCHECK_URL for
+     syrgas, HEALTHCHECK_URL_KAMERA for syrgas-kamera). */
 #define UNIT_SYRGAS      1
 #define UNIT_KAMERA      2
 /* The line below is the choice when building from the IDE. tools/build_unit.sh
@@ -121,11 +126,16 @@
   #define FW_SUFFIX     ""
   #define CAMERA_ONLY   0
   #define PORTAL_SSID   "Syrgas-setup"
+  #define UNIT_HEALTHCHECK_URL HEALTHCHECK_URL
 #elif EVERFLO_UNIT == UNIT_KAMERA
   #define DEVICE_ID     "syrgas-kamera"
   #define FW_SUFFIX     "-kamera"
   #define CAMERA_ONLY   1
   #define PORTAL_SSID   "Syrgas-kamera-setup"
+  /* Its OWN check, never syrgas's: a second unit pinging the same check would
+     keep it green while the unit at her machine had gone quiet (1.20.0 did,
+     for an afternoon on the bench). Off unless secrets.h names one. */
+  #define UNIT_HEALTHCHECK_URL HEALTHCHECK_URL_KAMERA
 #else
   #error "EVERFLO_UNIT must be UNIT_SYRGAS or UNIT_KAMERA"
 #endif
@@ -219,6 +229,15 @@
    after CONCENTRATOR, because it carries one variant per machine: only the
    built machine's reference images go into flash. */
 #include "balldetector_js.h"
+
+/* The two units' health checks must differ, or the 1.20.0 mistake is back:
+   one unit keeping the other's dead man's switch green. */
+constexpr bool sameText(const char *a, const char *b) {
+  return *a == *b && (*a == '\0' || sameText(a + 1, b + 1));
+}
+static_assert(!(sizeof(HEALTHCHECK_URL_KAMERA) > 1 && sameText(HEALTHCHECK_URL, HEALTHCHECK_URL_KAMERA)),
+              "HEALTHCHECK_URL_KAMERA must be its own check, not syrgas's HEALTHCHECK_URL");
+
 
 /* The wall meter has no knob this firmware may turn (December 2026: the ward
    has not allowed it). A motor build for it is a mistake in the two lines
@@ -1916,14 +1935,14 @@ bool cameraDelivers() {
 /* Blocks for the TLS handshake (1-3 s). That is fine here: the web server
    runs in its own task, so only the heartbeat LED pauses. */
 bool pingHealth() {
-  if (strlen(HEALTHCHECK_URL) == 0) return false;
+  if (strlen(UNIT_HEALTHCHECK_URL) == 0) return false;
   WiFiClientSecure client;
   client.setInsecure();             // no cert pinning. The ping carries no
                                     // secret, and a man in the middle can only
                                     // suppress it — which shows up as a missed
                                     // check, i.e. the alarm we already want.
   HTTPClient http;
-  if (!http.begin(client, HEALTHCHECK_URL)) {
+  if (!http.begin(client, UNIT_HEALTHCHECK_URL)) {
     logLine("Ping: begin failed");
     return false;
   }
@@ -2380,8 +2399,8 @@ void setup() {
 
   startWebServer();
   Serial.println("Web page: port 80, stream: port 81");
-  logLine(strlen(HEALTHCHECK_URL) ? "Health ping: on, every 5 min"
-                                  : "Health ping: off (not configured)");
+  logLine(strlen(UNIT_HEALTHCHECK_URL) ? "Health ping: on, every 5 min"
+                                       : "Health ping: off (not configured)");
   logLine(strlen(INGEST_URL) ? "Cloud upload: on, every 15 min and after presses"
                              : "Cloud upload: off (not configured)");
   logLine("=== Ready ===");
@@ -2420,7 +2439,7 @@ void setup() {
   if (cameraDelivers()) {
     bool ping = pingHealth();           // boot ping shortens the outage gap
     bool up = uploadFrame("boot");      // and one frame of "this is how it looked"
-    if (strlen(HEALTHCHECK_URL)) logLine(ping ? "Boot ping: OK" : "Boot ping: FAILED");
+    if (strlen(UNIT_HEALTHCHECK_URL)) logLine(ping ? "Boot ping: OK" : "Boot ping: FAILED");
     if (strlen(INGEST_URL))      logLine(up   ? "Boot upload: OK" : "Boot upload: FAILED");
   } else {
     logLine("Boot: camera gave no frame, skipped ping and upload");
@@ -2437,7 +2456,8 @@ void loop() {
 
   bool online = !busy && !otaActive && WiFi.status() == WL_CONNECTED;
 
-  if (online && millis() - lastPing > PING_INTERVAL_MS) {
+  // No check configured: no ping, and no frame grabbed to justify one.
+  if (online && strlen(UNIT_HEALTHCHECK_URL) && millis() - lastPing > PING_INTERVAL_MS) {
     lastPing = millis();                 // reset first: a failed camera must
     if (cameraDelivers()) pingHealth();  // retry in 5 min, not spin
   }

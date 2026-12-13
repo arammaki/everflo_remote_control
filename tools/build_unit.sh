@@ -28,5 +28,10 @@ esac
   --build-property "compiler.cpp.extra_flags=$FLAGS" \
   --output-dir "$OUT" "$REPO"
 BIN="$OUT/everflo_remote_control.ino.bin"
+# syrgas-kamera without its own health check runs unmonitored: allowed (a bench
+# unit), but never silently.
+if [ "$1" = kamera ] && ! grep -q '^#define[[:space:]]*HEALTHCHECK_URL_KAMERA' "$REPO/secrets.h" 2>/dev/null; then
+  echo "WARNING: no HEALTHCHECK_URL_KAMERA in secrets.h - syrgas-kamera will send no health ping." >&2
+fi
 echo "Built $BIN"
 LC_ALL=C grep -ao 'EverFlo remote control v[^ ]* starting\|EverFlo unit: [a-z0-9-]*\|Concentrator preset: [a-z0-9_-]*' "$BIN" | sort -u
