@@ -172,8 +172,10 @@ async function run(env) {
     /* DO NOTHING on a conflict: if the browser read this frame with this
        engine in the meantime, its row stands. */
     await save([DB.prepare(
+      // WHERE EXISTS: a frame deleted on the admin page while it was being
+      // read must not fail the foreign key and the run with it.
       `INSERT INTO analyses (reading_id, engine, flow, state, quality, analysed_at)
-            VALUES (?, ?, ?, ?, ?, ?)
+            SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM readings WHERE id = ?1)
        ON CONFLICT(reading_id, engine) DO NOTHING`)
       .bind(row.id, ENGINE_VERSION, res.v.flow, res.v.state,
             cleanQuality({ ...res.q, src: 'server' }), now())]);

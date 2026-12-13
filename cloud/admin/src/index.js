@@ -2,13 +2,14 @@
    EverFlo admin UI.
 
    Shows the latest frame the device uploaded, the recent history, and
-   the gaps. It never talks to the device, and it never touches R2.
+   the gaps. It never talks to the device. It reads R2 (/image/) and, since
+   the delete mode below, deletes from it.
 
-   It does write to D1, but only ever INSERTs into `analyses`, never a
-   single column of `readings`. Nothing the device recorded can be altered
-   from here, so a bug in this file can produce a wrong reading but cannot
-   destroy the record the reading was derived from. That boundary is
-   deliberate; keep it.
+   It writes to D1 in two ways: it INSERTs/upserts into `analyses`, and it
+   DELETEs a frame (its `analyses` rows, its `readings` row and its R2
+   object) when the operator ticks it in the delete mode and confirms
+   (POST /delete). It never alters a column of `readings`. The only way a
+   recorded frame leaves is that explicit, confirmed, batch-capped act.
 
    A frame has one reading PER ENGINE, not one reading. Recomputing later with
    a recalibrated engine adds a row beside the old one rather than replacing
@@ -65,6 +66,7 @@ import { verdict, quality, storableFlow, cleanQuality } from '../../../tools/ver
 const UNITS = ['syrgas', 'syrgas-kamera'];
 
 const PAGE_SIZE = 200;
+const MAX_DELETE = 200;   // frames per POST /delete
 const STATES = new Set(['ok', 'max', 'below', 'uncertain', 'no-reading']);
 
 function requireAccess(request) {
@@ -204,6 +206,7 @@ function renderPage(rows, now, latestBy, nav, reader) {
       <td class="avl nu ${r.state_nu ? (good(r.state_nu) ? 'good' : 'bad') : ''} ${changed ? 'andrad' : ''}"${r.state_nu === 'below' ? ' data-below="1"' : ''}
           title="${changed ? 'Ändrat: motor ' + escapeHtml(r.engine_da) + ' gav ' + escapeHtml(daText) : ''}"
           >${escapeHtml(nuText)}</td>
+      <td class="chk"><input type="checkbox" class="rm" aria-label="Markera bild ${r.id}"></td>
     </tr>`;
   }).join('');
 
@@ -259,6 +262,12 @@ function renderPage(rows, now, latestBy, nav, reader) {
  td.avl.da{opacity:.6;font-style:italic}
  /* A frame that reads differently now than it did then. */
  td.avl.andrad{box-shadow:inset 0 -2px 0 #b8860b}
+ /* Delete mode: the checkbox column exists only while body.radera is set. It is
+    the LAST column so the phone layout's nth-child rules below stay valid. */
+ .chk{display:none;text-align:center;width:1%}
+ body.radera .chk{display:table-cell}
+ body.radera tbody tr.rm-on{background:#f6dcdc}
+ button.fara{border-color:#a33;color:#a33}
  .wrap{max-height:58vh;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
  .chips{margin:6px 0 2px}
  /* On a phone the table is the page, and the picture must not leave the
@@ -320,6 +329,15 @@ ${readerHtml(reader, now)}
   <button id="allt">Analysera om alla</button>
   <span class="liten" id="progress"></span>
 </div>
+<div class="bar">
+  <button id="radera">Radera bilder…</button>
+  <span id="raderabar" hidden>
+    <button id="markalla">Markera alla synliga</button>
+    <button id="avmarkera">Avmarkera</button>
+    <button id="raderaga" class="fara" disabled>Radera 0 markerade</button>
+  </span>
+  <span class="liten" id="raderamsg" role="status"></span>
+</div>
 
 <details id="epok">
   <summary>Analysera bara från en viss tidpunkt</summary>
@@ -362,7 +380,8 @@ ${navHtml(nav)}
 <thead><tr><th title="Radens id i databasen — samma nummer som i felsökning">#</th>
 <th id="tidrubrik">Tid</th><th>Orsak</th><th>Vridning</th><th>RSSI</th>
 <th title="Äldsta värdet från en ANNAN motorversion. Tomt om bara en motor sett bilden.">Tidigare motor</th>
-<th title="Värdet från motorn som körs nu">Avläst</th></tr></thead>
+<th title="Värdet från motorn som körs nu">Avläst</th>
+<th class="chk">Radera</th></tr></thead>
 <tbody id="rows">
 ${list}
 </tbody>
@@ -543,6 +562,7 @@ async function flush(){
   }catch(e){ /* the reading is still on screen; the next run retries */ }
 }
 function remember(tr,r,v){
+  if(!tr.isConnected) return;   // a frame deleted while it was being read has no row to attach to
   queue.push({id:Number(tr.dataset.id), flow:v.flow, state:v.state, engine:MOTOR,
     quality:quality(r)});
   if(queue.length>=25) flush();
@@ -613,7 +633,7 @@ async function select(i,{scroll}={}){
     document.getElementById('chips').innerHTML='';
   }
 }
-rows.forEach((tr,i)=>tr.addEventListener('click',()=>select(i)));
+rows.forEach(tr=>tr.addEventListener('click',()=>select(rows.indexOf(tr))));
 /* The server writes the bottom state as EverFlo's "Under 0,3"; the words belong
    to the machine's preset, which only the engine here knows. */
 document.querySelectorAll('td[data-below]').forEach(td=>{
@@ -794,6 +814,78 @@ document.getElementById('all').onclick=()=>sweep(false);
 document.getElementById('allt').onclick=()=>sweep(true);
 addEventListener('beforeunload',()=>{ if(queue.length) navigator.sendBeacon('/analys',
   new Blob([JSON.stringify(queue)],{type:'application/json'})); });
+/* Delete mode (POST /delete). Off by default; everything else on the page is
+   unchanged outside it. The checkbox cells swallow their own clicks so ticking
+   never selects the row. Rows are removed from the live rows array in place,
+   since the sweep, the arrow keys and updateCount() all read it. */
+const delBtn=document.getElementById('raderaga'), delMsg=document.getElementById('raderamsg');
+const ticked=()=>rows.filter(tr=>tr.querySelector('.rm').checked);
+function delRefresh(){
+  const n=ticked().length;
+  delBtn.textContent='Radera '+n+' markerade'; delBtn.disabled=!n;
+  rows.forEach(tr=>tr.classList.toggle('rm-on',tr.querySelector('.rm').checked));
+}
+rows.forEach(tr=>{
+  const td=tr.querySelector('td.chk');
+  td.addEventListener('click',e=>e.stopPropagation());
+  td.querySelector('.rm').addEventListener('change',delRefresh);
+});
+document.getElementById('radera').onclick=()=>{
+  const on=document.body.classList.toggle('radera');
+  document.getElementById('raderabar').hidden=!on;
+  document.getElementById('radera').textContent=on ? 'Avsluta radering' : 'Radera bilder…';
+  if(!on) rows.forEach(tr=>{ tr.querySelector('.rm').checked=false; });
+  delMsg.textContent=''; delRefresh(); measureSticky();
+};
+// At most the batch cap, from the top: one click must not tick more than one
+// delete may take.
+document.getElementById('markalla').onclick=()=>{
+  rows.forEach((tr,i)=>{ tr.querySelector('.rm').checked=i<${MAX_DELETE}; }); delRefresh();
+  if(rows.length>${MAX_DELETE}) delMsg.textContent='Markerade de ${MAX_DELETE} översta (högst så många åt gången).'; };
+document.getElementById('avmarkera').onclick=()=>{
+  rows.forEach(tr=>{ tr.querySelector('.rm').checked=false; }); delRefresh(); };
+delBtn.onclick=async()=>{
+  const sure=ticked();
+  if(!sure.length) return;
+  if(sure.length>${MAX_DELETE}){ delMsg.textContent='Högst ${MAX_DELETE} bilder åt gången.'; return; }
+  // Say WHICH frames: ids, times and units, not only how many.
+  const idsN=sure.map(tr=>Number(tr.dataset.id)), tids=sure.map(tr=>tr.dataset.lokal||tr.dataset.tid||'').filter(Boolean).sort();
+  const units=[...new Set(sure.map(tr=>tr.dataset.device))].join(', ');
+  const NL=String.fromCharCode(10);   // not a backslash escape: this script sits in a server template literal
+  const span=tids.length ? NL+tids[0].replace('T',' ').slice(0,16)+' – '+tids[tids.length-1].replace('T',' ').slice(0,16) : '';
+  if(!confirm('Radera '+sure.length+' bilder permanent?'+NL+NL+'Bild '+Math.min(...idsN)+' – '+Math.max(...idsN)+span+
+              NL+'Enhet: '+units+NL+NL+'Det går inte att ångra.')) return;
+  const ids=sure.map(tr=>Number(tr.dataset.id));
+  delBtn.disabled=true; delMsg.textContent='Raderar …';
+  let res;
+  try{
+    const r=await fetch('/delete',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({ids})});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    res=await r.json();
+  }catch(e){ delMsg.textContent='Raderingen misslyckades ('+e.message+'). Inget har bekräftats; ladda om sidan.';
+    delRefresh(); return; }
+  const gone=new Set([...res.deleted,...res.missing]);   // already absent counts as gone
+  queue=queue.filter(q=>!gone.has(q.id));
+  const wasSel=rows[sel];
+  for(let i=rows.length-1;i>=0;i--){
+    if(gone.has(Number(rows[i].dataset.id))){ rows[i].remove(); rows.splice(i,1); }
+  }
+  rows.forEach((tr,i)=>{ tr.dataset.i=i; });
+  delMsg.textContent='Raderade '+res.deleted.length+' bilder.'+
+    (res.missing.length ? ' '+res.missing.length+' fanns redan inte.' : '')+
+    (res.r2_failed ? ' Bildfilerna kunde inte tas bort ur lagringen (raderna är borta); se loggen.' : '')+
+    ' Ladda om sidan för nya sidnummer och antal.';
+  if(wasSel && !wasSel.isConnected){
+    const at=Math.min(Math.max(sel,0),rows.length-1);
+    sel=-1;
+    if(rows.length) select(at,{scroll:true});
+    else { blank(); show('–','',''); document.getElementById('cap').textContent='';
+           document.getElementById('meta').textContent=''; document.getElementById('chips').innerHTML=''; }
+  } else sel=rows.indexOf(wasSel);
+  delRefresh(); updateCount();
+};
+
 /* ?id=N landed us on the right page; select that row and then drop the
    parameter, so it acts once and never again — a reload or a paging click
    from here is an ordinary view of this page. */
@@ -852,6 +944,16 @@ function meter(env) {
     return r;
   };
   m.first = async (stmt) => (await m.all(stmt)).results?.[0] ?? null;
+  // D1 batch(): one transaction, a result per statement.
+  m.batch = async (stmts) => {
+    const rs = await env.DB.batch(stmts);
+    for (const r of rs) {
+      m.n++;
+      m.read += r.meta?.rows_read ?? 0;
+      m.written += r.meta?.rows_written ?? 0;
+    }
+    return rs;
+  };
   m.log = (what) => console.log(
     `d1 ${what}: ${m.read} rows read, ${m.written} written, ${m.n} queries`);
   return m;
@@ -900,8 +1002,11 @@ export default {
       /* Upsert on (reading_id, engine): re-running the same engine refreshes
          its row, a different engine gets its own. Never touches `readings`. */
       const stmt = env.DB.prepare(
+        /* SELECT … WHERE EXISTS rather than VALUES: a frame deleted while
+           this batch was on its way (POST /delete) would fail the foreign key
+           and roll back the other readings of the batch with it. */
         `INSERT INTO analyses (reading_id, engine, flow, state, quality, analysed_at)
-              VALUES (?, ?, ?, ?, ?, ?)
+              SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM readings WHERE id = ?1)
          ON CONFLICT(reading_id, engine) DO UPDATE SET
               flow = excluded.flow, state = excluded.state,
               quality = excluded.quality, analysed_at = excluded.analysed_at`
@@ -914,9 +1019,76 @@ export default {
       const read = res.reduce((a, r) => a + (r.meta?.rows_read ?? 0), 0);
       const written = res.reduce((a, r) => a + (r.meta?.rows_written ?? 0), 0);
       console.log(`d1 analys: ${read} rows read, ${written} written, ${items.length} upserts`);
-      return new Response(JSON.stringify({ stored: items.length }), {
+      // changes, not items: a frame deleted meanwhile is skipped (WHERE EXISTS).
+      const stored = res.reduce((a, r) => a + (r.meta?.changes ?? 0), 0);
+      return new Response(JSON.stringify({ stored }), {
         headers: { 'content-type': 'application/json' },
       });
+    }
+
+    /* Deleting frames: POST {ids:[...]}, the operator's explicit act from the
+       page's delete mode. Same protection as /analys (Access already ran; the
+       Origin must be this page's own), plus a JSON content type, which a
+       cross-site <form> cannot send without a preflight this Worker never
+       answers. Capped, and ids are validated as positive integers.
+
+       ORDER: D1 first, R2 second. A D1 row pointing at a missing image would
+       show as a broken row in the table, and the reader Worker would try to
+       fetch it; an R2 object whose row is gone is invisible and harmless
+       (only storage). So if the run is cut off or R2 fails after D1 is done
+       we are left with orphan objects, never with broken rows — and the
+       response and the log name the keys so they can be removed by hand.
+       analyses first, readings second, inside one D1 batch (one
+       transaction): analyses.reading_id REFERENCES readings(id). */
+    if (url.pathname === '/delete') {
+      if (request.method !== 'POST') {
+        return new Response('method not allowed', { status: 405, headers: { allow: 'POST' } });
+      }
+      if (request.headers.get('origin') !== url.origin) {
+        return new Response('bad origin', { status: 403 });
+      }
+      if (!/^application\/json\b/i.test(request.headers.get('content-type') ?? '')) {
+        return new Response('bad content type', { status: 415 });
+      }
+      let body;
+      try { body = await request.json(); } catch { return new Response('bad json', { status: 400 }); }
+      const ids = body && Array.isArray(body.ids) ? body.ids : null;
+      if (!ids || !ids.length || ids.length > MAX_DELETE ||
+          !ids.every((x) => Number.isInteger(x) && x > 0)) {
+        return new Response('bad body', { status: 400 });
+      }
+      const wanted = [...new Set(ids)];
+      const db = meter(env);
+      // json_each: one bound parameter however many ids (D1 allows 100 per query).
+      const { results: found } = await db.all(env.DB.prepare(
+        `SELECT id, image_key FROM readings
+          WHERE id IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(wanted)));
+      const foundIds = found.map((r) => r.id);
+      const keys = found.map((r) => r.image_key).filter(Boolean);
+      let r2Failed = false;
+      if (foundIds.length) {
+        const j = JSON.stringify(foundIds);
+        await db.batch([
+          env.DB.prepare(`DELETE FROM analyses
+                           WHERE reading_id IN (SELECT value FROM json_each(?1))`).bind(j),
+          env.DB.prepare(`DELETE FROM readings
+                           WHERE id IN (SELECT value FROM json_each(?1))`).bind(j),
+        ]);
+        if (keys.length) {
+          try { await env.IMAGES.delete(keys); }
+          catch (e) {
+            r2Failed = true;
+            console.log(`delete: R2 failed (${e?.message ?? e}); orphan keys: ${keys.join(' ')}`);
+          }
+        }
+      }
+      db.log(`delete ${foundIds.length} of ${wanted.length} frames, ${keys.length} images`);
+      const have = new Set(foundIds);
+      return new Response(JSON.stringify({
+        deleted: foundIds.slice().sort((a, b) => a - b),
+        missing: wanted.filter((x) => !have.has(x)),
+        r2_failed: r2Failed,
+      }), { headers: { 'content-type': 'application/json' } });
     }
 
     /* When each firmware version was first and last seen — the table that lets

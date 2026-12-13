@@ -1800,6 +1800,24 @@ Deploy: `cd cloud/reader && npm ci && npx wrangler deploy`, after running
 false); only the cron (minute 17 of every hour) calls it. Logs one line per
 run (`wrangler tail everflo-reader`).
 
+### Deleting frames from the admin page (2026-12-13)
+"Radera bilder…" on the admin page turns on a delete mode: a checkbox per row,
+"Markera alla synliga", and "Radera N markerade" behind a confirm that says it
+cannot be undone. `POST /delete` with `{"ids":[…]}` (at most 200; same Origin
+check as `/analys`, plus JSON content type) deletes the frames' `analyses` and
+`readings` rows in one D1 batch, THEN their R2 objects — so no row ever points
+at a missing image; an R2 failure leaves invisible orphans and is logged. This
+is the one place the admin Worker deletes anything. The reader Worker skips a
+frame deleted under it ("image missing in R2"); the admin's own `/analys`
+upsert skips a frame deleted while its batch was in flight. Deleted is gone:
+the R2 archive has no other copy. **Do not delete a unit's newest frames
+casually**: `publish_firmware.mjs arm`, `forget_wifi.mjs` and the banner all
+take a unit's latest reading as what it last reported. "Markera alla synliga"
+ticks at most 200 (one delete's cap), and the confirm names the ids, times and
+units. The Worker trusts the presence of Access's JWT header, not its
+signature, so it must never be reachable outside Access (`preview_urls` is
+off for that reason).
+
 ### The control panel is two columns on a laptop
 `#cols` wraps `#view` (rotation/mirror, the picture, the reading, the quality
 line) and `#panel` (everything else). One column below 920 px — the phone
@@ -2042,15 +2060,22 @@ it would do. `status` and `cancel <unit>` as you would expect.
 - **Expires** (default 1 h, `--hours` up to 48): an order is never handed out
   after that, so a unit that was offline does not come back days later and
   leave its network over a stale order.
-- **Runs once**: the unit stores the id in NVS (`"cmd"`) BEFORE erasing and
-  executes only a higher id; it sends that id back as `cmd=` on every firmware
+- **Runs once**: the unit stores the id in NVS (`"cmd"`) BEFORE erasing — and
+  reads it back, refusing the order if NVS will not keep it — and executes
+  only a higher id. The Worker hands an order out again only within 30 minutes
+  of the first time (a lost reply), so a unit whose NVS was erased with an
+  order open does not leave its next network too, and the tool refuses a new
+  order while one handed out is unreported. A press in progress postpones the
+  order to the next question; it sends that id back as `cmd=` on every firmware
   question, and the Worker marks the order done — from whatever network the
   unit is on by then. So "handed out, not reported back" in `status` is the
   normal state while the unit sits in its hotspot.
 - **An order wins over an armed update** in the same answer: the unit restarts
   anyway, and the update is still armed at the next question.
 - **Who can give one**: only someone with Cloudflare credentials (the tool
-  writes D1). The device token can at most mark an order done.
+  writes D1). The device token, shared by the units, can at most mark an order
+  done, i.e. cancel it. Firmware before 1.21.0 is neither handed orders nor
+  heard on them. A failing order lookup never breaks the firmware answer.
 - The tool refuses a unit whose last report is older firmware than 1.21.0
   (it would ignore the headers) and a live Worker without
   `x-everflo-commands: forget-wifi` on `/health`.

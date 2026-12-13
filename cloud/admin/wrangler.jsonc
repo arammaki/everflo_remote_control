@@ -19,6 +19,10 @@
   "compatibility_date": "2026-08-15",
   "account_id": "86c73d2432665552e5dcab672f0644b3",
   "observability": { "enabled": true },
+  // The page is behind Cloudflare Access on workers.dev; a preview URL per
+  // version would not be, and the Worker trusts Access's header to be there.
+  "workers_dev": true,
+  "preview_urls": false,
 
   "d1_databases": [
     {
