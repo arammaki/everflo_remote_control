@@ -90,7 +90,7 @@
    1.10.0 a step up from 1.9.7 rather than a step back. Nothing sorts them
    anyway: the firmware, the Worker and publish_firmware.mjs all compare for
    equality only. */
-#define FW_VERSION "1.20.1"
+#define FW_VERSION "1.20.2"
 
 /* ---------------- UNIT ----------------
    Which unit this build is. Two exist since December 2026: the original
@@ -2376,6 +2376,11 @@ void setup() {
   // Captive portal: the first time (or when no saved wifi exists) the XIAO
   // starts its own hotspot "Syrgas-setup". Connect with the phone, pick the
   // home wifi and enter the password. After that it connects on its own.
+  // IPv6 before connecting, so mDNS can answer the AAAA query macOS sends
+  // first for a .local name: without it every lookup of <id>.local from a Mac
+  // waits out a ~5 s timeout (measured on the bench 2026-12-13: 5.0 s by name,
+  // 0.04 s by IP; with IPv6 0.07-0.15 s by name).
+  WiFi.enableIPv6();
   WiFiManager wm;
   wm.setHostname(DEVICE_ID);
   wm.setConnectTimeout(15);        // per attempt
