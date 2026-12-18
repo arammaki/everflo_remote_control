@@ -916,7 +916,7 @@ becomes "Osäker" at 2.4x, allowed). They pin the preset against a wrong move,
 not against what a real slide changes besides translation. Known limit: the
 horizontal registration's column window (60..420) is fixed in the picture and
 the tube now straddles its right end (see PRESETS.everflo; fixed in 1.19.4). **The epoch of
-this calibration is 2026-11-26T18:00Z** (until 1.21.1, whose epoch is 2026-11-27T12:00Z; frames from 15226 read; earlier
+this calibration was 2026-11-26T18:00Z** (superseded by 1.21.1's, below; under 1.19.3-1.21.0 frames from 15226 read; earlier
 Norrgården frames are refusals under it). The tube's right edge stands at ~450 of
 the 480-px frame: **another slide this way cannot be followed** — the camera
 has to be turned back or fastened. Her crop moved with it and lost 18 px on the left

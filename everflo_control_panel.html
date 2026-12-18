@@ -477,7 +477,7 @@ const PRESETS={
        y 150..470; 1.19.4's was [2.42452871e-5, -0.0354371013, 11.3080522625].
        The sweep numbers in these comments are in the 1.19.4 rows. */
     CAL:[2.291677886e-5, -0.03436575322, 11.14703531],
-    Y_CAL_MIN:190, Y_CAL_MAX:428,   // y of 5.5 and 0.5 L/min
+    Y_CAL_MIN:190, Y_CAL_MAX:428,   // ~5.45 and ~0.64 L/min on the curve (the 5.5 and 0.5 marks just outside)
     /* (Sweep rows in this comment are the 1.19.4 rows.) 'max' (the ball
        against the top line from below) and 'over_max' (on the
        line): y 176.0 and 163.5 in the 11-04 tak sweep, 171.7 / 149.3 by day
@@ -809,7 +809,7 @@ const REF_PNG_VISIONAIRE5_RUM="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAeA
    UTC, test/everflo-sweep-2026-12-18-norrgarden-mork and -ljus, taken after
    these were built and not used for them): dark mean 0.037, worst +0.15 (5
    reads 5.15; the 11-26 sweep read it +0.09 too), every label read, the rest
-   "Under 0,5", max 5.94, over_max Max, ambiguity 10-63x — where 1.21.0
+   "Under 0,5", max 5.94, over_max Max, ambiguity 7.9-63x (7.9 at 0.5) — where 1.21.0
    refused the rest and 1, and read 5 and 5.5 +0.18/+0.16. Lit (the light in
    the closet on) through these two: 9 of 11 labels, mean 0.034, the bottom
    (rest, 0.5, 1) "Osäker" at 2.5x, the rest at 3.2-7x — hence 'garderob'. */
@@ -819,7 +819,7 @@ const REF_PNG_VISIONAIRE5_RUM="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAeA
    'förrådmörk2' by its ticks — a uniform offset over the whole scale (tick
    profiles correlate 0.99-1.00), so the sweep shares the stretch measured from
    the uploads. Its own sweep: every label, mean 0.039, worst +0.11 (0.5 reads
-   0.61), ambiguity 5.6x or more (in-sample). Held out, it moves no reading of
+   0.61), ambiguity 5.4x or more (in-sample; 5.4 at 5). Held out, it moves no reading of
    the 1018 uploads or of 12-18 and refuses nothing new; it turns 3 "Osäker"
    into readings (15864, and 17785 and 17788 of 12-18 at 9.2x and 17.8x where
    they had 2.3x and 6.1x). 17789 (12-18 10:49 UTC, the room lit with the door

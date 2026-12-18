@@ -85,8 +85,8 @@ for the evening ('hagkväll', 1.18.5), forced onto `-dag/` within 0.11 from 1 to
 The store room dark and with the closet light on, 2026-12-18 13:02-13:06 UTC, the first labelled sweeps in
 the stretched pose of 1.21.1 (see `REF_PNG_EVERFLO_FORRADMORK2`). `-mork` built nothing and checks the
 references from uploads and the carried-over curve: mean 0.037, worst +0.15 (5), every label read. `-ljus`
-builds 'garderob': every label, mean 0.039 (in-sample); through the other two alone 9 of 11, mean 0.034.
-These are the sets that pin the EverFlo preset now. See `LABELS.md` in each.
+builds 'garderob': every label, mean 0.039 — in-sample, so it pins against regressions and validates
+nothing; through the other two alone it read 9 of 11, mean 0.034. `-mork` is the validation of 1.21.1. See `LABELS.md` in each.
 
 ## `everflo-sweep-2026-11-26-norrgarden-dag/` and `-natt/` — Norrgården, 1.19.2 (old pose since 1.19.3)
 
@@ -105,8 +105,8 @@ label. Translated 40 px in the picture they still read as before: that copy is t
 The 11-26 sweeps translated 40 px to the right, so that one labelled EverFlo set read in the pose the unit
 ran in under 1.19.3-1.21.0. Means 0.029 / 0.027, worst 0.063 / 0.086 then. Not a capture.
 Since 1.21.1 the camera has stretched the picture vertically and the preset's rows followed it (see
-`REF_PNG_EVERFLO_FORRADMORK2`), so these keep the 11-26 rows: `-dag-x40` reads 7 of 14, `-natt-x40` 13 of
-14 (means 0.044 / 0.041, 1.5 reads +0.09 — the stretch). `ALLOW_REFUSED` names the frames that refuse
+`REF_PNG_EVERFLO_FORRADMORK2`), so these keep the 11-26 rows: `-dag-x40` reads 11 of 14, `-natt-x40` 13
+of 14 (means 0.051 / 0.041, 1.5 reads +0.07 / +0.08 — the stretch). `ALLOW_REFUSED` names the frames that refuse
 today, so a new refusal still fails. The 12-18 sweeps pin the 1.21.1 preset.
 
 ## `everflo-sweep-2026-11-20-norrgarden-dag/` and `-natt/` — Norrgården, 1.19.0

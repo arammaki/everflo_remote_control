@@ -1,12 +1,8 @@
 # Since 1.21.1 an old geometry: the camera stretched the picture vertically and
 # the preset's rows moved with it (see REF_PNG_EVERFLO_FORRADMORK2). This set is
-# the 11-26 sweep translated 40 px, so it keeps the 11-26 rows. These seven
-# refuse under 1.21.1 (ambiguity); the rest must still read within tolerance
-# (1.5 reads +0.09, the stretch).
+# the 11-26 sweep translated 40 px, so it keeps the 11-26 rows. These three
+# refuse under 1.21.1 (ambiguity 2.7-2.9x); the rest must still read within
+# tolerance (1.5 reads +0.07, the stretch).
 0_min
-0.5
-1
-5
-5.5
 max
 over_max
