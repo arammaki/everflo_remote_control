@@ -90,11 +90,15 @@ Since 1.19.3 the camera has slid ~40 px further and the preset with it, so these
 dx -30..-35 and every one may refuse (`ALLOW_REFUSED`; all do, by dx) — any that reads is held to its
 label. Translated 40 px in the picture they still read as before: that copy is the synthetic set below.
 
-## `everflo-sweep-2026-11-26-norrgarden-dag-x40/` and `-natt-x40/` — SYNTHETIC, the EverFlo in force (1.19.3)
+## `everflo-sweep-2026-11-26-norrgarden-dag-x40/` and `-natt-x40/` — SYNTHETIC, old geometry since 1.21.1
 
-The 11-26 sweeps translated 40 px to the right, so one labelled EverFlo set reads in the pose the unit runs
-in. Means 0.029 / 0.027, worst 0.063 / 0.086; the dark rest is "Osäker" (allowed). Not a capture: it
-pins the preset's bands, curve and references, not what a real camera move changes. See `LABELS.md`.
+The 11-26 sweeps translated 40 px to the right, so that one labelled EverFlo set read in the pose the unit
+ran in under 1.19.3-1.21.0. Means 0.029 / 0.027, worst 0.063 / 0.086 then. Not a capture.
+Since 1.21.1 the camera has stretched the picture vertically and the preset's rows followed it (see
+`REF_PNG_EVERFLO_FORRADMORK2`), so these keep the 11-26 rows: `-dag-x40` reads 7 of 14, `-natt-x40` 13 of
+14 (means 0.044 / 0.041, 1.5 reads +0.09 — the stretch). `ALLOW_REFUSED` names the frames that refuse
+today, so a new refusal still fails. **No labelled set pins the 1.21.1 preset yet**: a sweep in the
+current pose is the one to add.
 
 ## `everflo-sweep-2026-11-20-norrgarden-dag/` and `-natt/` — Norrgården, 1.19.0
 
@@ -103,8 +107,8 @@ Daylight and curtains drawn (at midday), 2026-11-20 11:46-11:50 UTC, with the ca
 build 'norrdag' and 'norrnatt' on the 11-04 curve (re-expressed). Means 0.040 and 0.021, worst 0.132 and
 0.081, ambiguity 6.6x or more; `over_max` says Max in both. See `LABELS.md` in each.
 Since 1.19.1 the preset sits (+14, +4) further on (the camera moved that afternoon), so these
-frames register at dx -16..-10, dy -5..-3; the dark one reads mean 0.017, worst 0.059 ('förråd'
-answers some of it). Since 1.19.2 at dx -28..-22: they still read, identically, because `SHIFT_X` went
+frames registered at dx -16..-10, dy -5..-3; the dark one read mean 0.017, worst 0.059 ('förråd',
+dropped in 1.21.1, answered some of it). Since 1.19.2 at dx -28..-22: they still read, identically, because `SHIFT_X` went
 to 30 with that move. Since 1.19.3 ~62 px away by the preset's arithmetic (past the search): refused by
 registration, `ALLOW_REFUSED`.
 

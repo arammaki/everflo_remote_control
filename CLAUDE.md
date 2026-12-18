@@ -972,7 +972,11 @@ carried over by the ticks, and no labelled sweep exists in this pose — take on
 10:49 UTC) is still "Osäker" at 1.2x, a lighting no reference covers. When the
 camera moves again, measure the stretch as well as the shift (`s(y)` in the
 note), not the shift alone. **The epoch of this calibration is
-2026-11-27T00:00Z.**
+2026-11-27T12:00Z** (the first frame the references were built from; the
+morning of 11-27 sat in the 1.19.3 pose). **Deploy**: the engine changed, so
+deploy the admin and reader Workers (`npx wrangler deploy` in `cloud/admin`
+and `cloud/reader`) when 1.21.1 is armed — before, they read the live frames
+with the old references, after, the device page and they agree.
 Everything below in this section and in "The EverFlo again" is the care home's
 calibration — history.
 
