@@ -2,7 +2,7 @@
    Served at /motor.js so the device page can compute a reading itself.
    One variant per machine, chosen by CONCENTRATOR: include this AFTER it. */
 #pragma once
-#define ENGINE_VERSION "66879cd2"
+#define ENGINE_VERSION "a345eed7"
 #if !defined(CONCENTRATOR) || !defined(CONC_EVERFLO) || !defined(CONC_PLATINUM9) || !defined(CONC_VISIONAIRE5) || !defined(CONC_WALLMETER)
   #error "balldetector_js.h: define CONCENTRATOR and the CONC_* machine ids before including it"
 #elif CONCENTRATOR == CONC_EVERFLO
@@ -279,7 +279,8 @@ const PRESETS={
        The sweep numbers in these comments are in the 1.19.4 rows. */
     CAL:[2.291677886e-5, -0.03436575322, 11.14703531],
     Y_CAL_MIN:190, Y_CAL_MAX:428,   // y of 5.5 and 0.5 L/min
-    /* 'max' (the ball against the top line from below) and 'over_max' (on the
+    /* (Sweep rows in this comment are the 1.19.4 rows.) 'max' (the ball
+       against the top line from below) and 'over_max' (on the
        line): y 176.0 and 163.5 in the 11-04 tak sweep, 171.7 / 149.3 by day
        and 171.2 / 148.9 in the dark on 11-20, 172.7 / 160.9 lit and
        171.3 / 155.5 dark on 11-26. The boundary splits them: 169, about 6.0
@@ -287,7 +288,8 @@ const PRESETS={
        a ball against the top line may show Max. 168 since 1.21.1 (169 through
        s(y)). */
     Y_MAX_STATE:168,
-    /* The resting ball reads 0.35-0.37 on this curve, so the bottom state is
+    /* The resting ball reads 0.35-0.37 on this curve (1.19.4; the 12-18 rests
+       read "Under 0,5" under 1.21.1), so the bottom state is
        "Under 0,5", not the old "Under 0,3": 0.14 of margin where 0.3 would
        have left the rest flickering across it. Her flows are 1.5 and up. */
     LOW_FLOW:0.5, LOW_LABEL:'Under 0,5',
@@ -1465,7 +1467,8 @@ const PRESETS={
        The sweep numbers in these comments are in the 1.19.4 rows. */
     CAL:[2.291677886e-5, -0.03436575322, 11.14703531],
     Y_CAL_MIN:190, Y_CAL_MAX:428,   // y of 5.5 and 0.5 L/min
-    /* 'max' (the ball against the top line from below) and 'over_max' (on the
+    /* (Sweep rows in this comment are the 1.19.4 rows.) 'max' (the ball
+       against the top line from below) and 'over_max' (on the
        line): y 176.0 and 163.5 in the 11-04 tak sweep, 171.7 / 149.3 by day
        and 171.2 / 148.9 in the dark on 11-20, 172.7 / 160.9 lit and
        171.3 / 155.5 dark on 11-26. The boundary splits them: 169, about 6.0
@@ -1473,7 +1476,8 @@ const PRESETS={
        a ball against the top line may show Max. 168 since 1.21.1 (169 through
        s(y)). */
     Y_MAX_STATE:168,
-    /* The resting ball reads 0.35-0.37 on this curve, so the bottom state is
+    /* The resting ball reads 0.35-0.37 on this curve (1.19.4; the 12-18 rests
+       read "Under 0,5" under 1.21.1), so the bottom state is
        "Under 0,5", not the old "Under 0,3": 0.14 of margin where 0.3 would
        have left the rest flickering across it. Her flows are 1.5 and up. */
     LOW_FLOW:0.5, LOW_LABEL:'Under 0,5',
@@ -2651,7 +2655,8 @@ const PRESETS={
        The sweep numbers in these comments are in the 1.19.4 rows. */
     CAL:[2.291677886e-5, -0.03436575322, 11.14703531],
     Y_CAL_MIN:190, Y_CAL_MAX:428,   // y of 5.5 and 0.5 L/min
-    /* 'max' (the ball against the top line from below) and 'over_max' (on the
+    /* (Sweep rows in this comment are the 1.19.4 rows.) 'max' (the ball
+       against the top line from below) and 'over_max' (on the
        line): y 176.0 and 163.5 in the 11-04 tak sweep, 171.7 / 149.3 by day
        and 171.2 / 148.9 in the dark on 11-20, 172.7 / 160.9 lit and
        171.3 / 155.5 dark on 11-26. The boundary splits them: 169, about 6.0
@@ -2659,7 +2664,8 @@ const PRESETS={
        a ball against the top line may show Max. 168 since 1.21.1 (169 through
        s(y)). */
     Y_MAX_STATE:168,
-    /* The resting ball reads 0.35-0.37 on this curve, so the bottom state is
+    /* The resting ball reads 0.35-0.37 on this curve (1.19.4; the 12-18 rests
+       read "Under 0,5" under 1.21.1), so the bottom state is
        "Under 0,5", not the old "Under 0,3": 0.14 of margin where 0.3 would
        have left the rest flickering across it. Her flows are 1.5 and up. */
     LOW_FLOW:0.5, LOW_LABEL:'Under 0,5',
@@ -3837,7 +3843,8 @@ const PRESETS={
        The sweep numbers in these comments are in the 1.19.4 rows. */
     CAL:[2.291677886e-5, -0.03436575322, 11.14703531],
     Y_CAL_MIN:190, Y_CAL_MAX:428,   // y of 5.5 and 0.5 L/min
-    /* 'max' (the ball against the top line from below) and 'over_max' (on the
+    /* (Sweep rows in this comment are the 1.19.4 rows.) 'max' (the ball
+       against the top line from below) and 'over_max' (on the
        line): y 176.0 and 163.5 in the 11-04 tak sweep, 171.7 / 149.3 by day
        and 171.2 / 148.9 in the dark on 11-20, 172.7 / 160.9 lit and
        171.3 / 155.5 dark on 11-26. The boundary splits them: 169, about 6.0
@@ -3845,7 +3852,8 @@ const PRESETS={
        a ball against the top line may show Max. 168 since 1.21.1 (169 through
        s(y)). */
     Y_MAX_STATE:168,
-    /* The resting ball reads 0.35-0.37 on this curve, so the bottom state is
+    /* The resting ball reads 0.35-0.37 on this curve (1.19.4; the 12-18 rests
+       read "Under 0,5" under 1.21.1), so the bottom state is
        "Under 0,5", not the old "Under 0,3": 0.14 of margin where 0.3 would
        have left the rest flickering across it. Her flows are 1.5 and up. */
     LOW_FLOW:0.5, LOW_LABEL:'Under 0,5',
