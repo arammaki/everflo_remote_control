@@ -4,6 +4,8 @@ Sets checked in opposite directions — a sweep must read, an old pose must be
 refused. All run through the same harness so the two directions cannot drift apart:
 
 ```sh
+node tools/validate_engine.mjs test/everflo-sweep-2026-12-18-norrgarden-mork
+node tools/validate_engine.mjs test/everflo-sweep-2026-12-18-norrgarden-ljus
 node tools/validate_engine.mjs test/everflo-sweep-2026-11-26-norrgarden-dag-x40
 node tools/validate_engine.mjs test/everflo-sweep-2026-11-26-norrgarden-natt-x40
 node tools/validate_engine.mjs test/everflo-sweep-2026-11-26-norrgarden-dag
@@ -78,6 +80,14 @@ checks. Forced onto `-mork/` it reads within 0.12 where it reads. The same goes
 for the evening ('hagkväll', 1.18.5), forced onto `-dag/` within 0.11 from 1 to
 4.5.
 
+## `everflo-sweep-2026-12-18-norrgarden-mork/` and `-ljus/` — Norrgården, the EverFlo in force (1.21.1)
+
+The store room dark and with the closet light on, 2026-12-18 13:02-13:06 UTC, the first labelled sweeps in
+the stretched pose of 1.21.1 (see `REF_PNG_EVERFLO_FORRADMORK2`). `-mork` built nothing and checks the
+references from uploads and the carried-over curve: mean 0.037, worst +0.15 (5), every label read. `-ljus`
+builds 'garderob': every label, mean 0.039 (in-sample); through the other two alone 9 of 11, mean 0.034.
+These are the sets that pin the EverFlo preset now. See `LABELS.md` in each.
+
 ## `everflo-sweep-2026-11-26-norrgarden-dag/` and `-natt/` — Norrgården, 1.19.2 (old pose since 1.19.3)
 
 The store room lit and dark, 2026-11-26 18:04-18:09 UTC, the camera ~21 px further to the side and ~7 px
@@ -97,8 +107,7 @@ ran in under 1.19.3-1.21.0. Means 0.029 / 0.027, worst 0.063 / 0.086 then. Not a
 Since 1.21.1 the camera has stretched the picture vertically and the preset's rows followed it (see
 `REF_PNG_EVERFLO_FORRADMORK2`), so these keep the 11-26 rows: `-dag-x40` reads 7 of 14, `-natt-x40` 13 of
 14 (means 0.044 / 0.041, 1.5 reads +0.09 — the stretch). `ALLOW_REFUSED` names the frames that refuse
-today, so a new refusal still fails. **No labelled set pins the 1.21.1 preset yet**: a sweep in the
-current pose is the one to add.
+today, so a new refusal still fails. The 12-18 sweeps pin the 1.21.1 preset.
 
 ## `everflo-sweep-2026-11-20-norrgarden-dag/` and `-natt/` — Norrgården, 1.19.0
 

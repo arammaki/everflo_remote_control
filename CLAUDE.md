@@ -966,10 +966,14 @@ five older EverFlo references dropped (they are in the old rows). Held out
 on average, up to +0.09 at 1.3-1.6 (the old references were off by the stretch:
 the 11-26 sweep translated 40 px reads +0.09 at 1.5 through the new ones). The
 resting ball says "Under 0,5" again. Both -x40 sets are an old geometry now
-(`ALLOW_REFUSED`). **Not verified against labels**: the curve is the 11-04 one
-carried over by the ticks, and no labelled sweep exists in this pose — take one
-(1.5..5, lamp off) at the next visit. A room lit with the door open (12-18
-10:49 UTC) is still "Osäker" at 1.2x, a lighting no reference covers. When the
+(`ALLOW_REFUSED`). **Checked against labels the same day**: the user's sweeps
+`test/everflo-sweep-2026-12-18-norrgarden-mork/` and `-ljus/` (taken after the
+references were built): dark mean 0.037, worst +0.15 (5 reads 5.15), every
+label read, the rest "Under 0,5", `max` 5.94, `over_max` Max — 1.21.0 refused
+the rest and 1 there and read 5/5.5 +0.18/+0.16. The lit one (the closet light
+on) gave the bottom "Osäker" at 2.5x, so it became a third reference,
+'garderob', which moves no upload's reading. A room lit with the door open
+(12-18 10:49 UTC) is still "Osäker" at 1.6x, a lighting no reference covers. When the
 camera moves again, measure the stretch as well as the shift (`s(y)` in the
 note), not the shift alone. **The epoch of this calibration is
 2026-11-27T12:00Z** (the first frame the references were built from; the

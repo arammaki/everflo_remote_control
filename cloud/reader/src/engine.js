@@ -314,12 +314,14 @@ const PRESETS={
     REGX:[80, 440],
     KNOB:null, BACKLASH:null,   // never measured on the EverFlo: her page keeps the degree buttons
     /* 'förrådmörk2' and 'förrådljus2' (1.21.1), the store room dark and lit,
-       see REF_PNG_EVERFLO_FORRADMORK2. First is the one align_reference.mjs
+       see REF_PNG_EVERFLO_FORRADMORK2; 'garderob', its closet light on, see
+       REF_PNG_EVERFLO_GARDEROB. First is the one align_reference.mjs
        aligns against by default. Every older EverFlo reference is in git:
        'förrådmörk', 'förrådljus', 'förråd', 'norrdag' and 'norrnatt' before
        1.21.1, 'tak', 'dag' and 'morgon' before 1.19.3, Hagtorp's four before
        1.19.0. */
-    refs:()=>[[REF_PNG_EVERFLO_FORRADMORK2,'förrådmörk2'], [REF_PNG_EVERFLO_FORRADLJUS2,'förrådljus2']],
+    refs:()=>[[REF_PNG_EVERFLO_FORRADMORK2,'förrådmörk2'], [REF_PNG_EVERFLO_FORRADLJUS2,'förrådljus2'],
+              [REF_PNG_EVERFLO_GARDEROB,'garderob']],
   },
   /* Invacare Platinum 9 (from 2026-09). 1-9 L/min with a red line above the
      9 mark; by its own front label the machine alarms below 1.0 and loses O2
@@ -570,7 +572,8 @@ const REF_PNG_VISIONAIRE5_RUM=null;   // the reader uses tools/reader_profiles.m
    Y_CAL_MAX 424 -> 428, Y_MAX_STATE 169 -> 168, and CAL(y) =
    CAL_1.19.4(y + s(y)) refitted (within 0.002 L/min over y 150..470). The
    curve itself was not refitted to anything: no labelled sweep exists in this
-   pose, so the ticks carry the 11-04 labels over. The columns did not move:
+   pose then, so the ticks carry the 11-04 labels over — confirmed by the
+   12-18 sweeps (below). The columns did not move:
    the new medians were shifted +2.2 px sideways onto the old references'.
    Built from 1018 uploads 2026-11-27 12:00 .. 12-04 (the machine on), EVEN ids
    only, each oriented, aligned against 'förrådmörk' and then against the first
@@ -594,8 +597,28 @@ const REF_PNG_VISIONAIRE5_RUM=null;   // the reader uses tools/reader_profiles.m
    sweeps), 'förråd' (uploads of 11-20) and 'norrdag'/'norrnatt' (the 11-20
    sweeps) are in the old rows, and a frame one of them answered would be read
    off the stretch. Their evidence is in git, at REF_PNG_EVERFLO_FORRAD before
-   1.21.1. */
+   1.21.1.
+   Checked against labels afterwards (the user's sweeps of 12-18 13:02-13:06
+   UTC, test/everflo-sweep-2026-12-18-norrgarden-mork and -ljus, taken after
+   these were built and not used for them): dark mean 0.037, worst +0.15 (5
+   reads 5.15; the 11-26 sweep read it +0.09 too), every label read, the rest
+   "Under 0,5", max 5.94, over_max Max, ambiguity 10-63x — where 1.21.0
+   refused the rest and 1, and read 5 and 5.5 +0.18/+0.16. Lit (the light in
+   the closet on) through these two: 9 of 11 labels, mean 0.034, the bottom
+   (rest, 0.5, 1) "Osäker" at 2.5x, the rest at 3.2-7x — hence 'garderob'. */
+/* 'garderob' (1.21.1): the store room with its closet light on, the aligned
+   median of test/everflo-sweep-2026-12-18-norrgarden-ljus (align_reference.mjs
+   against 'förrådmörk2', again against that median), shifted -1.25 rows onto
+   'förrådmörk2' by its ticks — a uniform offset over the whole scale (tick
+   profiles correlate 0.99-1.00), so the sweep shares the stretch measured from
+   the uploads. Its own sweep: every label, mean 0.039, worst +0.11 (0.5 reads
+   0.61), ambiguity 5.6x or more (in-sample). Held out, it moves no reading of
+   the 1018 uploads or of 12-18 and refuses nothing new; it turns 3 "Osäker"
+   into readings (15864, and 17785 and 17788 of 12-18 at 9.2x and 17.8x where
+   they had 2.3x and 6.1x). 17789 (12-18 10:49 UTC, the room lit with the door
+   open) stays "Osäker" at 1.6x. */
 const REF_PNG_EVERFLO_FORRADMORK2=null;   // the reader uses tools/reader_profiles.mjs's profiles instead
+const REF_PNG_EVERFLO_GARDEROB=null;   // the reader uses tools/reader_profiles.mjs's profiles instead
 const REF_PNG_EVERFLO_FORRADLJUS2=null;   // the reader uses tools/reader_profiles.mjs's profiles instead
 /* Platinum 9 at the care home (fourth pose), the hall lamp on: median of the
    21-frame sweep of 2026-09-30 14:21-14:26 local, each frame shifted back by
@@ -1185,4 +1208,4 @@ function judge(r){
           reason:"Inom kalibrerat område."};
 }
 export {toGray,flatfield,buildRef,analyze,judge,usePreset,setRefs,isCalibrated,PRESETS,W,H};
-export const ENGINE_VERSION = "a345eed7";
+export const ENGINE_VERSION = "c35df5bf";
