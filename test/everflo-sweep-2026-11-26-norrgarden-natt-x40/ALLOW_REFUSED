@@ -1,3 +1,19 @@
+# Since 1.21.1 an old geometry: the camera stretched the picture vertically and
+# the preset's rows moved with it (see REF_PNG_EVERFLO_FORRADMORK2). This set is
+# the 11-26 sweep translated 40 px, so it keeps the 11-26 rows. Every frame may
+# refuse; any that reads is still held to its label (1.21.1: 1.5 reads +0.09,
+# the stretch, which the current uploads showed the other way under 1.19.4).
 0_min
-# 1.19.4 (REGX 80..440): refused at contrast 0.098 against the 0.10 gate; below her flows
 0.5
+1
+1.5
+2
+2.5
+3
+3.5
+4
+4.5
+5
+5.5
+max
+over_max

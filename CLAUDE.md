@@ -945,6 +945,34 @@ window was not trustworthy — which is how this was found. **Move `REGX` with
 the preset** at every recentring, keeping its end at 440 or less. dx and
 registration stored before 1.19.4 are measured over the old window and are
 not comparable with later ones (a step of 10-20 px in dx at the boundary).
+**1.21.1: the picture stretched, and the rows followed it (2026-12-18).** Back
+on the EverFlo after the hospital (machine off 12-04..12-18), the operator saw
+3.7-3.8 flicker to "Osäker" on the control panel with the lamp off. The
+camera had not moved since 11-27 (dx 12..15, dy -5 every day), but the
+references were from the 11-20/11-26 poses and left a fixed rival at y ~337
+(~2.1 L/min), 3-5x weaker than the ball: 3.7-3.8 sat at 3.1-3.5x against the
+3.0 gate, a lit room took 7 of 16 frames, and the resting ball was "Osäker –
+Under 0,5 eller 2,1" in every frame while the machine was off. The cause is
+geometry: against the old reference the ticks of a median from the uploads sit
++0.5 rows at the top line, -1.9 at 3 L/min and -3.8 at the rest — a vertical
+STRETCH, which no shift removes (warping the new median back into the old rows
+brought the rival back). So: two references from the unit's own uploads of
+11-27..12-03 ('förrådmörk2' and 'förrådljus2', even ids, ball masked, the
+recipe in the note at `REF_PNG_EVERFLO_FORRADMORK2`), the preset's rows and
+CAL re-expressed through the measured stretch, the columns unchanged, and all
+five older EverFlo references dropped (they are in the old rows). Held out
+(509 odd ids): 15 "Osäker" -> 0, ambiguity median 4.5 -> 21.8x and p10
+3.3 -> 11.3x; the spread within still spans 0.029 -> 0.018; readings +0.005
+on average, up to +0.09 at 1.3-1.6 (the old references were off by the stretch:
+the 11-26 sweep translated 40 px reads +0.09 at 1.5 through the new ones). The
+resting ball says "Under 0,5" again. Both -x40 sets are an old geometry now
+(`ALLOW_REFUSED`). **Not verified against labels**: the curve is the 11-04 one
+carried over by the ticks, and no labelled sweep exists in this pose — take one
+(1.5..5, lamp off) at the next visit. A room lit with the door open (12-18
+10:49 UTC) is still "Osäker" at 1.2x, a lighting no reference covers. When the
+camera moves again, measure the stretch as well as the shift (`s(y)` in the
+note), not the shift alone. **The epoch of this calibration is
+2026-11-27T00:00Z.**
 Everything below in this section and in "The EverFlo again" is the care home's
 calibration — history.
 

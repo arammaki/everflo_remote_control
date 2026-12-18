@@ -90,7 +90,7 @@
    1.10.0 a step up from 1.9.7 rather than a step back. Nothing sorts them
    anyway: the firmware, the Worker and publish_firmware.mjs all compare for
    equality only. */
-#define FW_VERSION "1.21.0"
+#define FW_VERSION "1.21.1"
 
 /* ---------------- UNIT ----------------
    Which unit this build is. Two exist since December 2026: the original

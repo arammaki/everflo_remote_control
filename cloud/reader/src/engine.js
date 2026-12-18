@@ -190,7 +190,10 @@ const PRESETS={
     name:'Philips EverFlo',
     /* EVERY PIXEL NUMBER IN THIS PRESET IS THE 2026-11-04 CALIBRATION MOVED BY
        (+96, -6): (+30, -14) in 1.19.0, (+14, +4) more in 1.19.1, (+12, +4) in
-       1.19.2, (+40, 0) in 1.19.3.
+       1.19.2, (+40, 0) in 1.19.3 — and in 1.21.1 the ROWS (YTOP, YBOT,
+       Y_CAL_MAX, Y_MAX_STATE, CAL) re-expressed for a camera that had
+       stretched the picture vertically (see REF_PNG_EVERFLO_FORRADMORK2); the
+       columns, RY1/RY2 and the crop did not move.
        1.19.0: on 2026-11-20 the unit came back to Norrgården with the camera
        ~30 px to the side and ~14 px up from the pose that calibration was
        measured in, 1 px inside SHIFT_Y. The new sweeps
@@ -250,8 +253,9 @@ const PRESETS={
     /* The digits right of the ball's path. */
     AX1:406, AX2:426,
     /* The ball lives in y ~176 (the top line) .. 443 (its resting stop);
-       YBOT 449 and 459 read the 11-04 sweep identically. */
-    YTOP:124, YBOT:454,
+       YBOT 449 and 459 read the 11-04 sweep identically. In the 1.21.1 rows
+       the top line is ~175 and the rest ~447: 124/454 moved through s(y). */
+    YTOP:122, YBOT:458,
     RY1:84, RY2:474,
     BASE_TILT:0.035,
     /* Fitted to the eleven labels 0.5..5.5 of the 11-04 tak sweep with the
@@ -260,16 +264,21 @@ const PRESETS={
        unweighted fit reads 1 L/min as 0.90. Weighted: 1 reads 0.95, 0.5 reads
        0.64 (+0.14), the rest 1.5..5.5 within 0.065 (mean 0.029 over 1..5.5).
        Re-expressed 6 rows up, CAL(y) = CAL_1.18(y + 6); the 1.18 constants
-       were [2.42452871e-05, -0.0357280447, 11.5215477]. */
-    CAL:[2.42452871e-5, -0.0354371013, 11.3080522625],
-    Y_CAL_MIN:190, Y_CAL_MAX:424,   // y of 5.5 and 0.5 L/min
+       were [2.42452871e-05, -0.0357280447, 11.5215477]. 1.21.1: CAL(y) =
+       CAL_1.19.4(y + s(y)) for the stretched picture (s in the note at
+       REF_PNG_EVERFLO_FORRADMORK2), refitted as a quadratic within 0.002 over
+       y 150..470; 1.19.4's was [2.42452871e-5, -0.0354371013, 11.3080522625].
+       The sweep numbers in these comments are in the 1.19.4 rows. */
+    CAL:[2.291677886e-5, -0.03436575322, 11.14703531],
+    Y_CAL_MIN:190, Y_CAL_MAX:428,   // y of 5.5 and 0.5 L/min
     /* 'max' (the ball against the top line from below) and 'over_max' (on the
        line): y 176.0 and 163.5 in the 11-04 tak sweep, 171.7 / 149.3 by day
        and 171.2 / 148.9 in the dark on 11-20, 172.7 / 160.9 lit and
        171.3 / 155.5 dark on 11-26. The boundary splits them: 169, about 6.0
        on the curve; the 'max' frames read 5.91-5.95, 2.2-3.7 px under it, so
-       a ball against the top line may show Max. */
-    Y_MAX_STATE:169,
+       a ball against the top line may show Max. 168 since 1.21.1 (169 through
+       s(y)). */
+    Y_MAX_STATE:168,
     /* The resting ball reads 0.35-0.37 on this curve, so the bottom state is
        "Under 0,5", not the old "Under 0,3": 0.14 of margin where 0.3 would
        have left the rest flickering across it. Her flows are 1.5 and up. */
@@ -302,19 +311,13 @@ const PRESETS={
        with the preset from now on, within that limit. */
     REGX:[80, 440],
     KNOB:null, BACKLASH:null,   // never measured on the EverFlo: her page keeps the degree buttons
-    /* 'förrådmörk' and 'förrådljus' (1.19.2, the 11-26 sweeps, the store
-       room dark and lit), see REF_PNG_EVERFLO_FORRADLJUS; 'förråd' (1.19.1,
-       from uploads), see REF_PNG_EVERFLO_FORRAD; 'norrdag' (daylight) and
-       'norrnatt' (curtains drawn), the 11-20 sweep, see
-       REF_PNG_EVERFLO_NORRDAG. First is the one align_reference.mjs aligns
-       against by default, so the store room's own comes first. analyze()
-       ranks by registration; the order only breaks exact ties (the earlier
-       entry wins), which 1.19.3 changed in the store room's favour. 'tak',
-       'dag' and 'morgon' went in 1.19.3 (their evidence is in git, at
-       REF_PNG_EVERFLO_TAK before it), Hagtorp's four in 1.19.0. */
-    refs:()=>[[REF_PNG_EVERFLO_FORRADMORK,'förrådmörk'], [REF_PNG_EVERFLO_FORRADLJUS,'förrådljus'],
-              [REF_PNG_EVERFLO_FORRAD,'förråd'],
-              [REF_PNG_EVERFLO_NORRDAG,'norrdag'], [REF_PNG_EVERFLO_NORRNATT,'norrnatt']],
+    /* 'förrådmörk2' and 'förrådljus2' (1.21.1), the store room dark and lit,
+       see REF_PNG_EVERFLO_FORRADMORK2. First is the one align_reference.mjs
+       aligns against by default. Every older EverFlo reference is in git:
+       'förrådmörk', 'förrådljus', 'förråd', 'norrdag' and 'norrnatt' before
+       1.21.1, 'tak', 'dag' and 'morgon' before 1.19.3, Hagtorp's four before
+       1.19.0. */
+    refs:()=>[[REF_PNG_EVERFLO_FORRADMORK2,'förrådmörk2'], [REF_PNG_EVERFLO_FORRADLJUS2,'förrådljus2']],
   },
   /* Invacare Platinum 9 (from 2026-09). 1-9 L/min with a red line above the
      9 mark; by its own front label the machine alarms below 1.0 and loses O2
@@ -547,95 +550,51 @@ const PRESETS={
 const REF_PNG_VISIONAIRE5_HALL=null;   // the reader uses tools/reader_profiles.mjs's profiles instead
 const REF_PNG_VISIONAIRE5_NATT=null;   // the reader uses tools/reader_profiles.mjs's profiles instead
 const REF_PNG_VISIONAIRE5_RUM=null;   // the reader uses tools/reader_profiles.mjs's profiles instead
-/* 'norrdag' and 'norrnatt' (1.19.0): Norrgården again from 2026-11-20 (the
-   unit booted there 11:37 UTC), the camera ~30 px to the side and ~14 px up
-   from the 11-04 pose. With 1.18.5 the day sweep read 6 of 12 labels (the rest
-   "Osäker", 1.1-2.4x) and every frame sat at dy -13.1..-14.8 against
-   SHIFT_Y 15. Two sweeps a few minutes apart, 11:46-11:50 UTC:
-   test/everflo-sweep-2026-11-20-norrgarden-dag (daylight) and -natt (curtains
-   drawn — at midday, so the true night is not covered). Each is the median of
-   its sweep, aligned against the plain median (calibrate.mjs --out), then
-   again against that first pass with --shift into the preset's coordinates:
-   'norrdag' --shift 0.4,0.5, 'norrnatt' --shift 2.1,0 (align_reference.mjs).
-   The pose offset (+30, -14) and these residuals come from the medians
-   registered against the older references of the nearest lighting — the day
-   median at (30.7, -14.2) against 'morgon' and (30.2, -13.7) against 'tak',
-   the dark one at (32.2, -14.1) against 'dag' — with the vertical part chosen
-   by the labels, so it is a fit: over the day sweep the signed error crosses
-   zero between 13.5 and 13 rows (-0.004 at 13.5), over the dark one at 14
-   (-0.002). The two references agree with each other on dy within 0.2 rows
-   (each sweep registered against the other's reference; dx is 1-3 px apart
-   and not trusted that way, registration across these lightings is only
-   0.62-0.74). Every frame reads: day mean 0.040, worst 0.132 (0.5 reads 0.63,
-   the compressed bottom, as on 11-04); dark mean 0.021, worst 0.081, its 0.5
-   at 0.50 says "Under 0,5" (on the boundary, below her flows); `max` 5.94 /
-   5.95, `over_max` Max; ambiguity 6.6x or more, registration 0.98-0.995.
-   The independent checks: the moved 'tak' and 'dag' (dropped in 1.19.3) read the day and dark
-   sweeps alone at 0.047 and 0.044 mean (above), so the old curve holds in
-   the new pose; the one live frame after the sweeps (15065, 11:56) reads 1.91
-   at 31x; and of 151 Hagtorp uploads (11-10..11-20, every twelfth) 84 read,
-   all within 0.144 of what 1.18.5 read there, the rest refused — none wrong.
-   Hagtorp's four references (1.18.2-1.18.5) were dropped: another place's
-   light, and forced onto the dark sweep 'hagmork' reads one frame 0.37 off.
-   Their evidence is in git, at REF_PNG_EVERFLO_HAGTORP before 1.19.0. */
-/* 'förråd' (1.19.1): the same place that afternoon, with the camera where it
-   went. Within three hours of the sweeps it moved with the presses — +6..+15
-   px sideways by 13:07 UTC, then at 13:15 (a +90 press) a jump to dy +7
-   with ~2 degrees of turn (the tilt search took +0.035 on half the frames
-   after it), and at 14:55 (-160) another ~9 px, where SHIFT_X 20 refused it
-   (15099, 15103, 15106, 15107). Against the 11-20 references those frames
-   registered 0.84-0.95 at ambiguity 1.2-5x, four "Osäker". The light is the
-   store room with its door half closed, close to the dark sweep's.
-   Built from the 24 UPLOADED frames 15084-15107 (13:15-15:46 UTC), the
-   'morgon' recipe: oriented, aligned against the 1.19.0 references, the ball
-   masked (rows within 24 of it; mask 40 differs by at most 3.8 grey levels
-   in the ball band, so no ghost: the ball stood at 2.7..6, and at least 11
-   frames remain for every pixel), the median taken, again against that
-   median; then moved (+14, +4) with everything else, (+12, +4) in 1.19.2 and (+40, 0) in 1.19.3. Not shifted onto the
-   other references: it is in their coordinates by construction.
-   Held out first (built from the even ids): the odd ids went from 8 read /
-   1 "Osäker" / 3 refused to 12 of 12 at registration 0.90-0.99, ambiguity
-   3.9-47x, each within 0.04 of what the 1.19.0 references said. All of
-   today's frames from 11:56: 41 read, 2 "Osäker" (15097/98, the ball near
-   the top at 2.9x and 2.1x). The tilt changes no reading by more than 0.07.
-   Its labelled check: forced alone onto the dark sweep (a pose ~15 px away,
-   not used to build it) it reads all eleven labels within 0.10, 'max' as Max
-   (it reads the top ~0.05 higher than 'norrnatt': y 167 against 165) and
-   refuses the resting ball and 'over_max'; it refuses the day sweep (another
-   light). It carries the LED's ~2 L/min band like the others: on the care
-   home's 10-19 frames it reads 2.03 — at dx -38, held by SHIFT_X. */
-/* 'förrådljus' and 'förrådmörk' (1.19.2): the user's sweeps of 2026-11-26
-   18:04-18:09 UTC, test/everflo-sweep-2026-11-26-norrgarden-dag and -natt,
-   the store room lit and dark (mean grey 84 and 59). Labels as the user now
-   always sends them: 6 is `max` (the ball against the top line from below),
-   6.5 is `over_max` (on it), 0 the resting ball — renamed on import. The
-   camera had gone on moving with the presses: that afternoon's uploads sat at
-   dx -1..+17 against the 1.19.1 preset, the sweeps at dx +20..+23, dy +7, so
-   SHIFT_X refused all but three of the 28 frames. That is why the preset moved
-   (+12, +4) again in 1.19.2 (see PRESETS.everflo); after the move the old
-   references read both sweeps where they answer (day 8 of 11 labels, mean
-   0.039; dark 9 of 11, mean 0.043 — the curve holds in this pose too) but
-   refuse the bottom (0.5, 1, the dark rest) and the day 5.5.
-   Each is the aligned median of its sweep (calibrate.mjs, then
-   align_reference.mjs twice against it, with the preset's bands moved to the
-   sweep's pose), then shifted into the preset's coordinates: 'förrådljus' by
-   (8, 5.5), 'förrådmörk' by (9, 3.5). Chosen on the labels with the reference
-   alone, over dx 7..12 and dy 3..5.5: the vertical part by the signed error
-   (-0.003 / +0.005; it moves ~0.01 per half pixel), the horizontal part by
-   what still reads — from dx 10 up the bottom (0.5 and the rest) is refused,
-   at 8-9 everything reads. Registration of the day median against 'förråd'
-   said dx 8.3, of the dark one 11.2 (dark and 'förråd' are close lightings,
-   but the bottom disagrees with 11); between the two medians it said 3-4 px,
-   at registration 0.86, which is noise across lightings (the 10-18 lesson).
-   With every reference (validate_engine.mjs): day mean 0.029, worst 0.063
-   (0.5 reads 0.56), dark mean 0.025, worst 0.085 (5 reads 5.09); both rests "Under 0,5", `max`
-   5.91 / 5.95, `over_max` Max; ambiguity 3.7x or more (the dark `max`),
-   registration 0.98-0.996. */
-const REF_PNG_EVERFLO_FORRADLJUS=null;   // the reader uses tools/reader_profiles.mjs's profiles instead
-const REF_PNG_EVERFLO_FORRADMORK=null;   // the reader uses tools/reader_profiles.mjs's profiles instead
-const REF_PNG_EVERFLO_FORRAD=null;   // the reader uses tools/reader_profiles.mjs's profiles instead
-const REF_PNG_EVERFLO_NORRDAG=null;   // the reader uses tools/reader_profiles.mjs's profiles instead
-const REF_PNG_EVERFLO_NORRNATT=null;   // the reader uses tools/reader_profiles.mjs's profiles instead
+/* 'förrådmörk2' and 'förrådljus2' (1.21.1, 2026-12-18): the store room dark
+   and lit, built from the unit's own uploads, because no reference matched the
+   pose the camera had settled in. From 11-27 to 12-18 every frame sat at dx
+   12..15, dy -5 against the 1.19.4 preset, and the 11-20/11-26 references left
+   a fixed rival at y ~337 (~2.1 L/min) 3-5x weaker than the ball: on the
+   control panel 3.7-3.8 flickered to "Osäker", a lit room took 7 of 16 frames,
+   and with the machine off (12-04..12-18) the resting ball was "Osäker – Under
+   0,5 eller 2,1" in every frame. The rival is geometry, not the LED: the
+   camera did not only slide, the picture STRETCHED — the ticks of the new
+   median sit at s(y) = -1.959 - 1.667 t + 0.270 t^2 rows (t = (y-300)/100)
+   from the old reference's: +0.5 at the top line, -1.9 at 3 L/min, -3.8 at
+   the rest (45 windows over three column bands, rms 0.4-0.5 px). Warping the
+   new median back into the old rows brought the rival back (ambiguity median
+   4.3 against 4.5), so a vertical shift could not have fixed it.
+   So the preset's rows moved with it: YTOP 124 -> 122, YBOT 454 -> 458,
+   Y_CAL_MAX 424 -> 428, Y_MAX_STATE 169 -> 168, and CAL(y) =
+   CAL_1.19.4(y + s(y)) refitted (within 0.002 L/min over y 150..470). The
+   curve itself was not refitted to anything: no labelled sweep exists in this
+   pose, so the ticks carry the 11-04 labels over. The columns did not move:
+   the new medians were shifted +2.2 px sideways onto the old references'.
+   Built from 1018 uploads 2026-11-27 12:00 .. 12-04 (the machine on), EVEN ids
+   only, each oriented, aligned against 'förrådmörk' and then against the first
+   median, the ball masked (rows within 28 of it, columns 320..475), the
+   per-pixel median taken: 'förrådmörk2' from the 244 frames 'förrådmörk'
+   answered (the ball spread over 1.25..5 L/min, at most ~17 per 0.25 bin, no
+   row covered by the ball in more than 102), 'förrådljus2' from the 122 that
+   another reference answered (daytime), aligned against 'förrådmörk2' and
+   shifted (+1.1, -0.75) onto it by its ticks and edges (one pose, two
+   lightings: the tick profiles correlate 1.00).
+   Held out, the 509 odd ids: 494 read / 15 "Osäker" -> 506 read and 3 "Under
+   0,5"; ambiguity of the readings p10 3.3 -> 11.3, median 4.5 -> 21.8. All
+   1018: the spread within a span between presses 0.029 -> 0.018 L/min.
+   Readings moved +0.005 on average (0.025 either way), up to +0.09 at 1.3-1.6
+   and -0.07 at 3.7 — the old references were the ones off: the 11-26 sweep
+   translated 40 px (the old geometry) reads +0.09 at 1.5 through these, the
+   same size the other way. 12-18: 26 of 38 "Osäker" -> 2, the resting ball
+   "Under 0,5". A room lit with the door open (12-18 10:49 UTC) still gives
+   "Osäker" at 1.2x: a third lighting, not covered.
+   The five older references went: 'förrådmörk', 'förrådljus' (the 11-26
+   sweeps), 'förråd' (uploads of 11-20) and 'norrdag'/'norrnatt' (the 11-20
+   sweeps) are in the old rows, and a frame one of them answered would be read
+   off the stretch. Their evidence is in git, at REF_PNG_EVERFLO_FORRAD before
+   1.21.1. */
+const REF_PNG_EVERFLO_FORRADMORK2=null;   // the reader uses tools/reader_profiles.mjs's profiles instead
+const REF_PNG_EVERFLO_FORRADLJUS2=null;   // the reader uses tools/reader_profiles.mjs's profiles instead
 /* Platinum 9 at the care home (fourth pose), the hall lamp on: median of the
    21-frame sweep of 2026-09-30 14:21-14:26 local, each frame shifted back by
    its own dx/dy, twice (tools/align_reference.mjs --base, --geometry
@@ -1224,4 +1183,4 @@ function judge(r){
           reason:"Inom kalibrerat område."};
 }
 export {toGray,flatfield,buildRef,analyze,judge,usePreset,setRefs,isCalibrated,PRESETS,W,H};
-export const ENGINE_VERSION = "a3174e7e";
+export const ENGINE_VERSION = "66879cd2";
